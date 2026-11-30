@@ -90,8 +90,8 @@ namespace AZ::IO
             "Maximum read size isn't aligned to a multiple of the size alignment.");
 
         size_t numBufferSlots = bufferSize / maxReadSize;
-        // Don't divide the reads up in more sub-reads than there are dependencies available.
-        numBufferSlots = AZStd::min(numBufferSlots, FileRequest::GetMaxNumDependencies());
+        // Don't divide the reads up in more sub-reads than there are dependencies available (reserve 1 for wait).
+        numBufferSlots = AZStd::min(numBufferSlots, FileRequest::GetMaxNumDependencies() - 1);
         m_bufferCopyInformation = AZStd::unique_ptr<BufferCopyInformation[]>(new BufferCopyInformation[numBufferSlots]);
         m_availableBufferSlots.reserve(numBufferSlots);
         for (u32 i = aznumeric_caster(numBufferSlots); i > 0; --i)
@@ -272,7 +272,8 @@ namespace AZ::IO
 
         while (pending.m_readSize > 0)
         {
-            if (!m_availableBufferSlots.empty())
+            if (!m_availableBufferSlots.empty() &&
+                pending.m_request->GetNumDependencies() < FileRequest::GetMaxNumDependencies() - 1)
             {
                 u32 bufferSlot = m_availableBufferSlots.back();
                 m_availableBufferSlots.pop_back();
@@ -294,6 +295,7 @@ namespace AZ::IO
                 else
                 {
                     offset = pending.m_offset;
+                    copyInfo.m_bufferOffset = 0;
                     readSize = AZStd::min(pending.m_readSize, m_maxReadSize);
                     copySize = readSize;
                 }
@@ -304,12 +306,15 @@ namespace AZ::IO
                 FileRequest* subRequest = m_context->GetNewInternalRequest();
                 subRequest->CreateRead(pending.m_request, GetBufferSlot(bufferSlot), m_maxReadSize, data->m_path,
                     offset, readSize, data->m_sharedRead);
-                subRequest->SetCompletionCallback([this, bufferSlot]([[maybe_unused]] FileRequest& request)
+                subRequest->SetCompletionCallback([this, bufferSlot](FileRequest& request)
                     {
                         AZ_PROFILE_FUNCTION(AzCore);
 
-                        BufferCopyInformation& copyInfo = m_bufferCopyInformation[bufferSlot];
-                        memcpy(copyInfo.m_target, GetBufferSlot(bufferSlot) + copyInfo.m_bufferOffset, copyInfo.m_size);
+                        if (request.GetStatus() == IStreamerTypes::RequestStatus::Completed)
+                        {
+                            BufferCopyInformation& copyInfo = m_bufferCopyInformation[bufferSlot];
+                            memcpy(copyInfo.m_target, GetBufferSlot(bufferSlot) + copyInfo.m_bufferOffset, copyInfo.m_size);
+                        }
                         m_availableBufferSlots.push_back(bufferSlot);
 
                         QueuePendingRequest();
