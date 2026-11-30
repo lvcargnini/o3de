@@ -849,7 +849,7 @@ namespace AZ
                 const auto fileIt = m_remoteFiles.find(fileHandle);
                 if (fileIt != m_remoteFiles.end())
                 {
-                    if (filenameSize >= fileIt->second.length())
+                    if (filename && filenameSize > fileIt->second.length())
                     {
                         azstrncpy(filename, filenameSize, fileIt->second.c_str(), fileIt->second.length());
                         REMOTEFILE_LOG_APPEND(AZStd::string::format("NetworkFileIO()::GetFilename(fileHandle=%u, filename=%s, filenamesize=%u) return True", fileHandle, filename?filename:"nullptr", filenameSize).c_str());
@@ -991,7 +991,7 @@ namespace AZ
 
         bool RemoteFileCache::Eof()
         {
-            return CacheFilePosition() == m_fileSize;
+            return CacheFilePosition() >= m_fileSize;
         }
 
 
@@ -1237,7 +1237,7 @@ namespace AZ
                 AZ::u64 fsize = 0;
                 Size(fileHandle, fsize);
 
-                AZ::u64 remainingFileBytes = cache.m_fileSize - cache.m_filePosition;
+                AZ::u64 remainingFileBytes = (cache.m_fileSize > cache.m_filePosition) ? (cache.m_fileSize - cache.m_filePosition) : 0;
                 AZ::u64 readSize = AZStd::GetMin<AZ::u64>(remainingFileBytes, CACHE_LOOKAHEAD_SIZE);
 
                 cache.m_cacheLookaheadBuffer.clear();
@@ -1309,6 +1309,7 @@ namespace AZ
                 if (res == ResultCode::Error)
                 {
                     AZ_TracePrintf(RemoteFileIOChannel, "RemoteFileIO::Write(fileHandle=%u, size=%u) sync write request failed", fileHandle, size);
+                    return ResultCode::Error;
                 }
                 *bytesWritten = response.m_bytesWritten;
 
