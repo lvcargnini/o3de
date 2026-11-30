@@ -109,14 +109,22 @@ namespace AzNetworking
             return;
         }
 
-        m_sendRingbuffer.AdvanceReadBuffer(sentBytes);
-        m_networkInterface.GetMetrics().m_sendBytes += numSendBytes;
-        m_networkInterface.GetMetrics().m_sendBytesUncompressed += numSendBytes;
-
-        if (m_socket->IsEncrypted() && sentBytes > 0)
+        if (sentBytes > 0)
         {
-            m_networkInterface.GetMetrics().m_sendBytesEncryptionInflation += (aznumeric_cast<uint32_t>(sentBytes) - numSendBytes);
-            m_networkInterface.GetMetrics().m_sendPacketsEncrypted++;
+            const uint32_t actualSentBytes = aznumeric_cast<uint32_t>(sentBytes);
+            const uint32_t ringbufferBytesConsumed = AZStd::min(actualSentBytes, numSendBytes);
+            m_sendRingbuffer.AdvanceReadBuffer(ringbufferBytesConsumed);
+            m_networkInterface.GetMetrics().m_sendBytes += actualSentBytes;
+            m_networkInterface.GetMetrics().m_sendBytesUncompressed += ringbufferBytesConsumed;
+
+            if (m_socket->IsEncrypted())
+            {
+                if (actualSentBytes > ringbufferBytesConsumed)
+                {
+                    m_networkInterface.GetMetrics().m_sendBytesEncryptionInflation += (actualSentBytes - ringbufferBytesConsumed);
+                }
+                m_networkInterface.GetMetrics().m_sendPacketsEncrypted++;
+            }
         }
     }
 
@@ -391,26 +399,41 @@ namespace AzNetworking
         if (packetSize > outBuffer.GetCapacity())
         {
             // If we can't fit the packet, do not allow the copy to proceed as that would overwrite invalid memory
+            AZLOG_ERROR("TcpConnection - Received packet size %u exceeds buffer capacity %u",
+                static_cast<uint32_t>(packetSize), static_cast<uint32_t>(outBuffer.GetCapacity()));
+            Disconnect(DisconnectReason::StreamError, TerminationEndpoint::Local);
             return false;
         }
 
         const uint16_t transmittedPacketSize = packetSize;
         const uint8_t* srcData = serializer.GetUnreadData();
+        if (!m_compressor && outHeader.IsPacketFlagSet(PacketFlag::Compressed))
+        {
+            // The remote side compressed this packet but we have no compressor, so its payload cannot be read.
+            // Treating it as uncompressed would hand garbage to the packet handlers.
+            // Make sure both sides use the same net_TcpCompressor (and load the gem that provides it).
+            AZLOG_ERROR("TcpConnection - Received a compressed packet but no TCP compressor is available (net_TcpCompressor = '%s'). "
+                "Make sure the gem providing the compressor is loaded by this application.",
+                static_cast<AZ::CVarFixedString>(net_TcpCompressor).c_str());
+            Disconnect(DisconnectReason::StreamError, TerminationEndpoint::Local);
+            return false;
+        }
         if (m_compressor && outHeader.IsPacketFlagSet(PacketFlag::Compressed))
         {
             if (!DecompressPacket(srcData, packetSize, outBuffer))
             {
                 AZLOG_WARN("Failed to decompress packet!");
+                Disconnect(DisconnectReason::StreamError, TerminationEndpoint::Local);
                 return false;
             }
-            srcData = outBuffer.GetBuffer();
             packetSize = aznumeric_cast<uint16_t>(outBuffer.GetSize());
         }
-
-        outBuffer.Resize(packetSize);
-
-        uint8_t* dstData = outBuffer.GetBuffer();
-        memcpy(dstData, srcData, packetSize);
+        else
+        {
+            outBuffer.Resize(packetSize);
+            uint8_t* dstData = outBuffer.GetBuffer();
+            memcpy(dstData, srcData, packetSize);
+        }
 
         m_recvRingbuffer.AdvanceReadBuffer(serializer.GetReadSize() + transmittedPacketSize);
         GetMetrics().LogPacketRecv(packetSize, currentTimeMs);
