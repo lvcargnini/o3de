@@ -47,9 +47,7 @@ namespace AZ::IO
             return ZipDir::ZD_ERROR_INVALID_PATH;
         }
 
-        m_pCache->UpdateFileCRC(fullPath, dwCRC);
-
-        return ZipDir::ZD_ERROR_SUCCESS;
+        return m_pCache->UpdateFileCRC(fullPath, dwCRC);
     }
 
 
