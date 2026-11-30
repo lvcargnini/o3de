@@ -491,8 +491,8 @@ namespace EMotionFX
             const size_t numMorphs = actorInstance->GetMorphSetupInstance()->GetNumMorphTargets();
             for (size_t m = 0; m < numMorphs; ++m)
             {
-                KeyTrackLinearDynamic<float, float>& morphTrack = actorInstanceData.m_morphTracks[i]; // morph animation data
-                morphTrack.AddKey(m_recordTime, actorInstance->GetMorphSetupInstance()->GetMorphTarget(i)->GetWeight());
+                KeyTrackLinearDynamic<float, float>& morphTrack = actorInstanceData.m_morphTracks[m]; // morph animation data
+                morphTrack.AddKey(m_recordTime, actorInstance->GetMorphSetupInstance()->GetMorphTarget(m)->GetWeight());
             }
         }
     }
@@ -936,7 +936,7 @@ namespace EMotionFX
                 }) != end(m_activeNodes);
 
                 // the node got deactivated, finalize the item
-                if (haveActiveNode)
+                if (!haveActiveNode)
                 {
                     curItem->m_globalWeights.Optimize(0.0001f);
                     curItem->m_localWeights.Optimize(0.0001f);
