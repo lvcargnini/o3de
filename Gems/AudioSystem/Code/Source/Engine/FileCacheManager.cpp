@@ -707,24 +707,27 @@ namespace Audio
 
         if (audioFileEntry->m_memoryBlock)
         {
-            SATLAudioFileEntryInfo fileEntryInfo;
-            fileEntryInfo.nMemoryBlockAlignment = audioFileEntry->m_memoryBlockAlignment;
-            fileEntryInfo.pFileData = audioFileEntry->m_memoryBlock;
-            fileEntryInfo.nSize = audioFileEntry->m_fileSize;
-            fileEntryInfo.pImplData = audioFileEntry->m_implData;
-            AZ::IO::PathView filePath{ audioFileEntry->m_filePath };
-            fileEntryInfo.sFileName = filePath.Filename().Native().data();
+            if (audioFileEntry->m_flags.AreAnyFlagsActive(eAFF_CACHED))
+            {
+                SATLAudioFileEntryInfo fileEntryInfo;
+                fileEntryInfo.nMemoryBlockAlignment = audioFileEntry->m_memoryBlockAlignment;
+                fileEntryInfo.pFileData = audioFileEntry->m_memoryBlock;
+                fileEntryInfo.nSize = audioFileEntry->m_fileSize;
+                fileEntryInfo.pImplData = audioFileEntry->m_implData;
+                AZ::IO::PathView filePath{ audioFileEntry->m_filePath };
+                fileEntryInfo.sFileName = filePath.Filename().Native().data();
 
-            EAudioRequestStatus result = EAudioRequestStatus::None;
-            AudioSystemImplementationRequestBus::BroadcastResult(result, &AudioSystemImplementationRequestBus::Events::UnregisterInMemoryFile, &fileEntryInfo);
-            if (result == EAudioRequestStatus::Success)
-            {
-                AZLOG_DEBUG("FileCacheManager - File Uncached: '%s'", fileEntryInfo.sFileName);
-            }
-            else
-            {
-                AZLOG_NOTICE("FileCacheManager - Unable to uncache file '%s'", fileEntryInfo.sFileName);
-                return;
+                EAudioRequestStatus result = EAudioRequestStatus::None;
+                AudioSystemImplementationRequestBus::BroadcastResult(result, &AudioSystemImplementationRequestBus::Events::UnregisterInMemoryFile, &fileEntryInfo);
+                if (result == EAudioRequestStatus::Success)
+                {
+                    AZLOG_DEBUG("FileCacheManager - File Uncached: '%s'", fileEntryInfo.sFileName);
+                }
+                else
+                {
+                    AZLOG_NOTICE("FileCacheManager - Unable to uncache file '%s'", fileEntryInfo.sFileName);
+                    return;
+                }
             }
 
             AZ::AllocatorInstance<AudioBankAllocator>::Get().DeAllocate(
@@ -814,6 +817,7 @@ namespace Audio
                 AZ_Assert(streamer, "FileCacheManager - Streamer should be ready!");
 
                 audioFileEntry->m_flags.AddFlags(eAFF_LOADING);
+                m_currentByteTotal += audioFileEntry->m_fileSize;
 
                 if (loadSynchronously)
                 {
@@ -839,7 +843,6 @@ namespace Audio
                     AZ::IO::IStreamerTypes::RequestStatus status = streamer->GetRequestStatus(request);
                     if (FinishCachingFileInternal(audioFileEntry, audioFileEntry->m_fileSize, status))
                     {
-                        m_currentByteTotal += audioFileEntry->m_fileSize;
                         success = true;
                     }
                 }
@@ -871,8 +874,6 @@ namespace Audio
 
                     streamer->QueueRequest(audioFileEntry->m_asyncStreamRequest);
 
-                    // Increase total size even though async request is processing...
-                    m_currentByteTotal += audioFileEntry->m_fileSize;
                     success = true;
                 }
             }
