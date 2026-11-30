@@ -91,7 +91,7 @@ namespace AZ::IO::ZipDir
 
         FileEntryTree* entryTreeHeader = m_pRoot;
         // If there is a root path in the glob path, attempt to locate it from the root
-        if (AZ::IO::PathView rootPath = m_szWildcard.RootPath(); !rootPath.empty())
+        if (AZ::IO::PathView rootPath = pathGlob.RootPath(); !rootPath.empty())
         {
             FileEntryTree* dirEntry = entryTreeHeader->FindDir(rootPath);
             if (dirEntry == nullptr)
