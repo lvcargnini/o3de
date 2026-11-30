@@ -412,7 +412,7 @@ namespace EMotionFX
     // add a new motion set
     void MotionManager::AddMotionSet(MotionSet* motionSet)
     {
-        MCore::LockGuard lock(m_lock);
+        MCore::LockGuard lock(m_setLock);
         m_motionSets.emplace_back(motionSet);
     }
 
