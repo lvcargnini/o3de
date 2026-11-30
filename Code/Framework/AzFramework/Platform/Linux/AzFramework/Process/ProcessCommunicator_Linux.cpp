@@ -307,21 +307,33 @@ namespace AzFramework
         status.shouldReadOutput = status.shouldReadErrors = false;
 
         CommunicatorDataImpl* platformImpl = static_cast<CommunicatorDataImpl*>(m_communicatorData.get());
+        if (!status.outputDeviceReady && m_stdOutRead->GetHandle() != -1)
+        {
+            epoll_ctl(platformImpl->m_stdInAndOutPollHandle, EPOLL_CTL_DEL, m_stdOutRead->GetHandle(), nullptr);
+        }
+        if (!status.errorsDeviceReady && m_stdErrRead->GetHandle() != -1)
+        {
+            epoll_ctl(platformImpl->m_stdInAndOutPollHandle, EPOLL_CTL_DEL, m_stdErrRead->GetHandle(), nullptr);
+        }
         if (status.outputDeviceReady || status.errorsDeviceReady)
         {
             struct epoll_event events[2];
-            const int numberSignalled = epoll_wait(platformImpl->m_stdInAndOutPollHandle, events, 1, -1);
+            int numberSignalled = 0;
+            do
+            {
+                numberSignalled = epoll_wait(platformImpl->m_stdInAndOutPollHandle, events, 2, -1);
+            } while (numberSignalled < 0 && errno == EINTR);
             if (numberSignalled > 0)
             {
-                for (int readEventIndex = 0; readEventIndex < numberSignalled; ++ readEventIndex)
+                for (int readEventIndex = 0; readEventIndex < numberSignalled; ++readEventIndex)
                 {
                     if (events[readEventIndex].data.fd == m_stdOutRead->GetHandle())
                     {
-                        status.shouldReadOutput = true;
+                        status.shouldReadOutput = status.outputDeviceReady;
                     }
                     else if (events[readEventIndex].data.fd == m_stdErrRead->GetHandle())
                     {
-                        status.shouldReadErrors = true;
+                        status.shouldReadErrors = status.errorsDeviceReady;
                     }
                 }
             }
