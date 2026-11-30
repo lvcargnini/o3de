@@ -227,7 +227,7 @@ namespace AZ::IO
 
         if (readSize > 0)
         {
-            if (activeFile && activeFile != targetFile)
+            if (activeFile && targetFile && *activeFile != *targetFile)
             {
                 if (FindFileInCache(*targetFile) == InvalidFileIndex)
                 {
@@ -245,6 +245,7 @@ namespace AZ::IO
             u64 totalBytesRead = m_readSizeAverage.GetTotal();
             double totalReadTime = aznumeric_caster(m_readTimeAverage.GetTotal().count());
             startTime += Statistic::TimeValue(aznumeric_cast<u64>((readSize * totalReadTime) / totalBytesRead));
+            activeFile = targetFile;
             activeOffset = offset + readSize;
         }
         request->SetEstimatedCompletion(startTime);

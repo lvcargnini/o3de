@@ -499,6 +499,8 @@ namespace AZ::IO
         if (CompressionUtils::FindCompressionInfo(info, fileCheckRequest.m_path.GetRelativePath()))
         {
             fileCheckRequest.m_found = true;
+            checkRequest->SetStatus(IStreamerTypes::RequestStatus::Completed);
+            m_context->MarkRequestAsCompleted(checkRequest);
         }
         else
         {
@@ -762,7 +764,11 @@ namespace AZ::IO
             compressionInfo.m_compressedSize, decompressionBuffer.get(), compressionInfo.m_uncompressedSize);
         info.m_waitRequest->SetStatus(success ? IStreamerTypes::RequestStatus::Completed : IStreamerTypes::RequestStatus::Failed);
 
-        memcpy(request->m_output, decompressionBuffer.get() + request->m_readOffset, request->m_readSize);
+        if (success && request->m_readOffset <= compressionInfo.m_uncompressedSize &&
+            request->m_readSize <= compressionInfo.m_uncompressedSize - request->m_readOffset)
+        {
+            memcpy(request->m_output, decompressionBuffer.get() + request->m_readOffset, request->m_readSize);
+        }
 
         context->MarkRequestAsCompleted(info.m_waitRequest);
         context->WakeUpSchedulingThread();
