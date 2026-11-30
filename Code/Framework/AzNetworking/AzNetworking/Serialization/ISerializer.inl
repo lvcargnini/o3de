@@ -70,19 +70,9 @@ namespace AzNetworking
         }
     };
 
-    // Base template
+    // Base template (handles non-containers unless specialized)
     template <typename TYPE, typename = void>
     struct SerializeObjectHelper
-    {
-        static bool SerializeObject(ISerializer& serializer, TYPE& value)
-        {
-            return SerializeType<TYPE>::Serialize(serializer, value);
-        }
-    };
-
-    // Non-containers
-    template <typename TYPE>
-    struct SerializeObjectHelper<TYPE, AZStd::enable_if_t<!AzContainerHelper::IsIterableContainer<TYPE>::Value>>
     {
         static bool SerializeObject(ISerializer& serializer, TYPE& value)
         {
