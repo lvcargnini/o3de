@@ -29,26 +29,42 @@ namespace AzNetworking
         if (maskLocation != AZStd::string::npos)
         {
             // Determine the mask
-            const int32_t mask = AZStd::min(atoi(cidrAddress.substr(maskLocation + 1).c_str()), 32);
-            m_mask = (mask > 0) ? ~((1 << (32 - mask)) - 1) : 0;
+            const int32_t mask = AZStd::clamp(atoi(cidrAddress.substr(maskLocation + 1).c_str()), 0, 32);
+            m_mask = (mask >= 32) ? 0xFFFFFFFFu : ((mask > 0) ? ~((uint32_t{ 1 } << (32 - mask)) - 1u) : 0u);
 
             // remove the mask from the string so it's only the ip
             ip = cidrAddress.substr(0, maskLocation);
         }
+        else
+        {
+            m_mask = 0xFFFFFFFFu;
+        }
 
         // Convert ip to a AzNetworking uint32
         AZStd::fixed_vector<uint8_t, 4> ipv4Quads;
-        auto ParseIpv4 = [&ipv4Quads](AZStd::string_view token)
+        bool validQuads = true;
+        auto ParseIpv4 = [&ipv4Quads, &validQuads](AZStd::string_view token)
         {
+            if (ipv4Quads.size() >= ipv4Quads.max_size() || token.empty())
+            {
+                validQuads = false;
+                return;
+            }
             AZStd::fixed_string<32> ipv4Segment(token);
-            char* segmentEnd;
-            uint8_t octet = aznumeric_cast<uint8_t>(strtoul(ipv4Segment.c_str(), &segmentEnd, 10));
+            char* segmentEnd = nullptr;
+            const unsigned long val = strtoul(ipv4Segment.c_str(), &segmentEnd, 10);
+            if (segmentEnd == ipv4Segment.c_str() || *segmentEnd != '\0' || val > 255)
+            {
+                validQuads = false;
+                return;
+            }
+            uint8_t octet = aznumeric_cast<uint8_t>(val);
             ipv4Quads.push_back(octet);
         };
 
         AZ::StringFunc::TokenizeVisitor(ip, ParseIpv4, '.');
 
-        if (ipv4Quads.size() == 4)
+        if (validQuads && ipv4Quads.size() == 4)
         {
             m_ip = AzNetworking::IpAddress(ipv4Quads[0], ipv4Quads[1], ipv4Quads[2], ipv4Quads[3], 0).GetAddress(ByteOrder::Host) & m_mask;
             return true;
