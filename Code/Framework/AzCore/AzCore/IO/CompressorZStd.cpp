@@ -69,6 +69,11 @@ namespace AZ::IO
         zstdData->m_decompressNextOffset = sizeof(CompressorHeader) + sizeof(CompressorZStdHeader) + sizeof(ZStd::Header); // start after the headers
 
         AZ_Error("CompressorZStd", hdr->m_numSeekPoints > 0, "We should have at least one seek point for the entire stream.");
+        if (hdr->m_numSeekPoints == 0)
+        {
+            ReleaseDataBuffer();
+            return false;
+        }
 
         // go the end of the file and read all sync points.
         SizeType compressedFileEnd = stream->GetLength();
@@ -243,6 +248,10 @@ namespace AZ::IO
         // find the best seek point for current offset
         CompressorZStdData::SeekPointArray::iterator it = AZStd::upper_bound(zstdData->m_seekPoints.begin(), zstdData->m_seekPoints.end(), offset, ZStdCompareUpper());
         AZ_Assert(it != zstdData->m_seekPoints.begin(), "This should be impossible, we should always have a valid seek point at 0 offset.");
+        if (it == zstdData->m_seekPoints.begin())
+        {
+            return numRead;
+        }
         const CompressorZStdSeekPoint& bestSeekPoint = *(--it);  // get the previous (so it includes the current offset)
 
         // if read is continuous continue with decompression
