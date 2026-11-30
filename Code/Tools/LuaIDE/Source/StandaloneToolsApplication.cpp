@@ -77,7 +77,10 @@ namespace StandaloneTools
         {
             if (const auto userSettings = azrtti_cast<AZ::UserSettingsComponent*>(component))
             {
-                userSettingsAdded[userSettings->GetProviderId()] = true;
+                if (userSettings->GetProviderId() < userSettingsAdded.size())
+                {
+                    userSettingsAdded[userSettings->GetProviderId()] = true;
+                }
             }
         }
 
