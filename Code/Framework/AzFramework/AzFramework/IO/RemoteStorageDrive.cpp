@@ -258,7 +258,7 @@ namespace AzFramework
 
         if (readSize > 0)
         {
-            if (activeFile && activeFile != targetFile)
+            if (activeFile && targetFile && *activeFile != *targetFile)
             {
                 if (FindFileInCache(*targetFile) == InvalidFileIndex)
                 {
@@ -271,6 +271,7 @@ namespace AzFramework
             double totalReadTime =
                 aznumeric_caster(m_readTimeAverage.GetTotal().count());
             startTime += Statistic::TimeValue(aznumeric_cast<AZ::u64>((readSize * totalReadTime) / totalBytesRead));
+            activeFile = targetFile;
         }
         request->SetEstimatedCompletion(startTime);
     }

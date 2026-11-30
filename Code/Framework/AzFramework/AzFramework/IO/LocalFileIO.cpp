@@ -803,7 +803,7 @@ namespace AZ
             }
             // warn on failing to resolve an alias
             AZ_Warning("LocalFileIO::ResolveAlias", path && path[0] != '@', "Failed to resolve an alias: %s", path ? path : "(null)");
-            return false;
+            return path && path[0] != '@';
         }
 
         bool LocalFileIO::ReplaceAlias(AZ::IO::FixedMaxPath& replacedAliasPath, const AZ::IO::PathView& path) const
