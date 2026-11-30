@@ -20,6 +20,7 @@ namespace Multiplayer
 
     void MultiplayerStats::ReserveComponentStats(NetComponentId netComponentId, uint16_t propertyCount, uint16_t rpcCount)
     {
+        AZStd::scoped_lock lock(m_mutex);
         const uint16_t netComponentIndex = aznumeric_cast<uint16_t>(netComponentId);
         if (m_componentStats.size() <= netComponentIndex)
         {
@@ -33,21 +34,25 @@ namespace Multiplayer
 
     void MultiplayerStats::RecordEntitySerializeStart(AzNetworking::SerializerMode mode, AZ::EntityId entityId, const char* entityName)
     {
+        AZStd::scoped_lock lock(m_mutex);
         m_events.m_entitySerializeStart.Signal(mode, entityId, entityName);
     }
 
     void MultiplayerStats::RecordComponentSerializeEnd(AzNetworking::SerializerMode mode, NetComponentId netComponentId)
     {
+        AZStd::scoped_lock lock(m_mutex);
         m_events.m_componentSerializeEnd.Signal(mode, netComponentId);
     }
 
     void MultiplayerStats::RecordEntitySerializeStop(AzNetworking::SerializerMode mode, AZ::EntityId entityId, const char* entityName)
     {
+        AZStd::scoped_lock lock(m_mutex);
         m_events.m_entitySerializeStop.Signal(mode, entityId, entityName);
     }
 
     void MultiplayerStats::RecordPropertySent(NetComponentId netComponentId, PropertyIndex propertyId, uint32_t totalBytes)
     {
+        AZStd::scoped_lock lock(m_mutex);
         const uint16_t netComponentIndex = aznumeric_cast<uint16_t>(netComponentId);
         const uint16_t propertyIndex = aznumeric_cast<uint16_t>(propertyId);
         if (netComponentIndex < m_componentStats.size() && m_componentStats[netComponentIndex].m_propertyUpdatesSent.size() > propertyIndex)
@@ -68,6 +73,7 @@ namespace Multiplayer
 
     void MultiplayerStats::RecordPropertyReceived(NetComponentId netComponentId, PropertyIndex propertyId, uint32_t totalBytes)
     {
+        AZStd::scoped_lock lock(m_mutex);
         const uint16_t netComponentIndex = aznumeric_cast<uint16_t>(netComponentId);
         const uint16_t propertyIndex = aznumeric_cast<uint16_t>(propertyId);
         if (netComponentIndex < m_componentStats.size() && m_componentStats[netComponentIndex].m_propertyUpdatesRecv.size() > propertyIndex)
@@ -88,6 +94,7 @@ namespace Multiplayer
 
     void MultiplayerStats::RecordRpcSent(AZ::EntityId entityId, const char* entityName, NetComponentId netComponentId, RpcIndex rpcId, uint32_t totalBytes)
     {
+        AZStd::scoped_lock lock(m_mutex);
         const uint16_t netComponentIndex = aznumeric_cast<uint16_t>(netComponentId);
         const uint16_t rpcIndex = aznumeric_cast<uint16_t>(rpcId);
 
@@ -109,6 +116,7 @@ namespace Multiplayer
 
     void MultiplayerStats::RecordRpcReceived(AZ::EntityId entityId, const char* entityName, NetComponentId netComponentId, RpcIndex rpcId, uint32_t totalBytes)
     {
+        AZStd::scoped_lock lock(m_mutex);
         const uint16_t netComponentIndex = aznumeric_cast<uint16_t>(netComponentId);
         const uint16_t rpcIndex = aznumeric_cast<uint16_t>(rpcId);
         if (netComponentIndex < m_componentStats.size() && m_componentStats[netComponentIndex].m_rpcsRecv.size() > rpcIndex)
@@ -129,6 +137,7 @@ namespace Multiplayer
 
     void MultiplayerStats::TickStats(AZ::TimeMs metricFrameTimeMs)
     {
+        AZStd::scoped_lock lock(m_mutex);
         SET_PERFORMANCE_STAT(MultiplayerStat_EntityCount, m_entityCount);
         SET_PERFORMANCE_STAT(MultiplayerStat_ClientConnectionCount, m_clientConnectionCount);
 
@@ -182,30 +191,35 @@ namespace Multiplayer
 
     MultiplayerStats::Metric MultiplayerStats::CalculateComponentPropertyUpdateSentMetrics(NetComponentId netComponentId) const
     {
+        AZStd::scoped_lock lock(m_mutex);
         const uint16_t netComponentIndex = aznumeric_cast<uint16_t>(netComponentId);
         return netComponentIndex < m_componentStats.size() ? SumMetricVector(m_componentStats[netComponentIndex].m_propertyUpdatesSent) : Metric{};
     }
 
     MultiplayerStats::Metric MultiplayerStats::CalculateComponentPropertyUpdateRecvMetrics(NetComponentId netComponentId) const
     {
+        AZStd::scoped_lock lock(m_mutex);
         const uint16_t netComponentIndex = aznumeric_cast<uint16_t>(netComponentId);
         return netComponentIndex < m_componentStats.size() ? SumMetricVector(m_componentStats[netComponentIndex].m_propertyUpdatesRecv) : Metric{};
     }
 
     MultiplayerStats::Metric MultiplayerStats::CalculateComponentRpcsSentMetrics(NetComponentId netComponentId) const
     {
+        AZStd::scoped_lock lock(m_mutex);
         const uint16_t netComponentIndex = aznumeric_cast<uint16_t>(netComponentId);
         return netComponentIndex < m_componentStats.size() ? SumMetricVector(m_componentStats[netComponentIndex].m_rpcsSent) : Metric{};
     }
 
     MultiplayerStats::Metric MultiplayerStats::CalculateComponentRpcsRecvMetrics(NetComponentId netComponentId) const
     {
+        AZStd::scoped_lock lock(m_mutex);
         const uint16_t netComponentIndex = aznumeric_cast<uint16_t>(netComponentId);
         return netComponentIndex < m_componentStats.size() ? SumMetricVector(m_componentStats[netComponentIndex].m_rpcsRecv) : Metric{};
     }
 
     MultiplayerStats::Metric MultiplayerStats::CalculateTotalPropertyUpdateSentMetrics() const
     {
+        AZStd::scoped_lock lock(m_mutex);
         Metric result;
         for (AZStd::size_t index = 0; index < m_componentStats.size(); ++index)
         {
@@ -217,6 +231,7 @@ namespace Multiplayer
 
     MultiplayerStats::Metric MultiplayerStats::CalculateTotalPropertyUpdateRecvMetrics() const
     {
+        AZStd::scoped_lock lock(m_mutex);
         Metric result;
         for (AZStd::size_t index = 0; index < m_componentStats.size(); ++index)
         {
@@ -228,6 +243,7 @@ namespace Multiplayer
 
     MultiplayerStats::Metric MultiplayerStats::CalculateTotalRpcsSentMetrics() const
     {
+        AZStd::scoped_lock lock(m_mutex);
         Metric result;
         for (AZStd::size_t index = 0; index < m_componentStats.size(); ++index)
         {
@@ -239,6 +255,7 @@ namespace Multiplayer
 
     MultiplayerStats::Metric MultiplayerStats::CalculateTotalRpcsRecvMetrics() const
     {
+        AZStd::scoped_lock lock(m_mutex);
         Metric result;
         for (AZStd::size_t index = 0; index < m_componentStats.size(); ++index)
         {
@@ -250,6 +267,7 @@ namespace Multiplayer
 
     void MultiplayerStats::ConnectHandlers(EventHandlers& handlers)
     {
+        AZStd::scoped_lock lock(m_mutex);
         handlers.m_entitySerializeStart.Connect(m_events.m_entitySerializeStart);
         handlers.m_componentSerializeEnd.Connect(m_events.m_componentSerializeEnd);
         handlers.m_entitySerializeStop.Connect(m_events.m_entitySerializeStop);
