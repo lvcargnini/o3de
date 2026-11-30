@@ -1526,16 +1526,19 @@ void CMovieSystem::EnableFixedStepForCapture(float step)
         timeSystem->SetSimulationTickDeltaOverride(AZ::SecondsToTimeUs(step));
     }
 
-    if (nullptr == m_cvar_sys_maxTimeStepForMovieSystem)
+    if (nullptr == m_cvar_sys_maxTimeStepForMovieSystem && gEnv && gEnv->pConsole)
     {
         m_cvar_sys_maxTimeStepForMovieSystem = gEnv->pConsole->GetCVar("sys_maxTimeStepForMovieSystem");
     }
 
     // Make sure the max step for the movie system is big enough
-    m_maxTimeStepForMovieSystemBackUp = m_cvar_sys_maxTimeStepForMovieSystem->GetFVal();
-    if (step > m_maxTimeStepForMovieSystemBackUp)
+    if (m_cvar_sys_maxTimeStepForMovieSystem)
     {
-        m_cvar_sys_maxTimeStepForMovieSystem->Set(step);
+        m_maxTimeStepForMovieSystemBackUp = m_cvar_sys_maxTimeStepForMovieSystem->GetFVal();
+        if (step > m_maxTimeStepForMovieSystemBackUp)
+        {
+            m_cvar_sys_maxTimeStepForMovieSystem->Set(step);
+        }
     }
 }
 
@@ -1545,7 +1548,10 @@ void CMovieSystem::DisableFixedStepForCapture()
     {
         timeSystem->SetSimulationTickDeltaOverride(m_fixedTimeStepBackUp);
     }
-    m_cvar_sys_maxTimeStepForMovieSystem->Set(m_maxTimeStepForMovieSystemBackUp);
+    if (m_cvar_sys_maxTimeStepForMovieSystem)
+    {
+        m_cvar_sys_maxTimeStepForMovieSystem->Set(m_maxTimeStepForMovieSystemBackUp);
+    }
 }
 
 void CMovieSystem::StartCapture(const ICaptureKey& key, int frame)
@@ -1565,7 +1571,14 @@ void CMovieSystem::CheckForEndCapture()
     if (m_bEndCapture)
     {
         m_captureFrame = -1;
-        m_cvar_capture_frames->Set(0);
+        if (!m_cvar_capture_frames && gEnv && gEnv->pConsole)
+        {
+            m_cvar_capture_frames = gEnv->pConsole->GetCVar("capture_frames");
+        }
+        if (m_cvar_capture_frames)
+        {
+            m_cvar_capture_frames->Set(0);
+        }
         m_bEndCapture = false;
     }
 }
