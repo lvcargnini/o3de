@@ -540,7 +540,7 @@ void JobManagerWorkStealing::ProcessJobsSynchronous(ThreadInfo* info, Job* suspe
         if ((suspendedJob && (suspendedJob->GetDependentCount() == 0)) ||
             (notifyFlag && notifyFlag->load(AZStd::memory_order_acquire)))
         {
-            return;
+            break;
         }
     }
 
