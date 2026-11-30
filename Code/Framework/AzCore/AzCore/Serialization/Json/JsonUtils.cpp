@@ -113,6 +113,11 @@ namespace AZ::JsonSerializationUtils
         }
 
         const SerializeContext::ClassData* classData = serializeContext->FindClassData(classId);
+        if (!classData || !classData->m_name)
+        {
+            return AZ::Failure(AZStd::string::format("Failed to find ClassData for classId %s",
+                classId.ToString<AZStd::string>().c_str()));
+        }
 
         jsonDocument.AddMember(rapidjson::StringRef(VersionTag), 1, jsonDocument.GetAllocator());
         jsonDocument.AddMember(rapidjson::StringRef(ClassNameTag), rapidjson::StringRef(classData->m_name), jsonDocument.GetAllocator());
@@ -249,7 +254,7 @@ namespace AZ::JsonSerializationUtils
 
         memoryBuffer.back() = 0;
 
-        return ReadJsonString(AZStd::string_view{memoryBuffer.data(), memoryBuffer.size()});
+        return ReadJsonString(AZStd::string_view{memoryBuffer.data(), static_cast<size_t>(bytesRead)});
     }
 
     AZ::Outcome<rapidjson::Document, AZStd::string> ReadJsonFile(AZStd::string_view filePath, size_t maxFileSize)
@@ -293,7 +298,7 @@ namespace AZ::JsonSerializationUtils
 
         auto dataItr = jsonDocument.FindMember(ClassDataTag);
         // data can be empty but it should be an object or array
-        if (dataItr != jsonDocument.MemberEnd() && (!dataItr->value.IsObject() && !dataItr->value.IsArray()))
+        if (dataItr == jsonDocument.MemberEnd() || (!dataItr->value.IsObject() && !dataItr->value.IsArray()))
         {
             return AZ::Failure(AZStd::string::format("ClassData should be an object or array"));
         }
@@ -444,9 +449,9 @@ namespace AZ::JsonSerializationUtils
         const rapidjson::Document& jsonDocument = parseResult.GetValue();
 
         auto validateResult = ValidateJsonClassHeader(jsonDocument);
-        if (!parseResult.IsSuccess())
+        if (!validateResult.IsSuccess())
         {
-            return AZ::Failure(parseResult.GetError());
+            return AZ::Failure(validateResult.GetError());
         }
 
         const char* className = jsonDocument.FindMember(ClassNameTag)->value.GetString();
