@@ -326,7 +326,7 @@ namespace EMotionFX
 
         // Interpolate and store the result.
         const AZStd::vector<float>& values = m_floatData[floatDataIndex].m_values;
-        return (!values.empty()) ? AZ::Lerp(values[indexA], values[indexB], t) : m_staticMorphData[floatDataIndex].m_staticValue;
+        return (!values.empty()) ? AZ::Lerp(values[indexA], values[indexB], t) : m_staticFloatData[floatDataIndex].m_staticValue;
     }
 
     void UniformMotionData::Init(const InitSettings& settings)
@@ -697,14 +697,14 @@ namespace EMotionFX
 
         const AZStd::vector<AZ::Vector3>& posValues = m_jointData[jointDataIndex].m_positions;
         const AZStd::vector<MCore::Compressed16BitQuaternion>& rotValues = m_jointData[jointDataIndex].m_rotations;
-        const AZStd::vector<AZ::Vector3>& scaleValues = m_jointData[jointDataIndex].m_scales;
-#ifndef EMFX_SCALE_DISABLED
         const StaticJointData& staticData = m_staticJointData[jointDataIndex];
+#ifndef EMFX_SCALE_DISABLED
+        const AZStd::vector<AZ::Vector3>& scaleValues = m_jointData[jointDataIndex].m_scales;
 #endif
 
         return Transform
         (
-            !posValues.empty() ? posValues[indexA].Lerp(posValues[indexB], t) : staticData.m_staticTransform.m_scale,
+            !posValues.empty() ? posValues[indexA].Lerp(posValues[indexB], t) : staticData.m_staticTransform.m_position,
             !rotValues.empty() ? rotValues[indexA].ToQuaternion().NLerp(rotValues[indexB].ToQuaternion(), t) : staticData.m_staticTransform.m_rotation
 
 #ifndef EMFX_SCALE_DISABLED
