@@ -95,6 +95,7 @@ namespace EMotionFX
         {
             return false;
         }
+        MCore::Endian::ConvertUnsignedInt32(&numCharacters, endianType);
         if (numCharacters && !file->Forward(numCharacters))
         {
             return false;

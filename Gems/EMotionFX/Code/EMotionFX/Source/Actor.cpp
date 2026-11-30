@@ -320,7 +320,6 @@ namespace EMotionFX
                 MCore::LogWarning("Actor::CopyLODLevel() - Failed to find node '%s' in the actor we want to copy from.", node->GetName());
             }
 
-            const NodeLODInfo& sourceNodeInfo = sourceLOD.m_nodeInfos[ copyNode->GetNodeIndex() ];
             NodeLODInfo& targetNodeInfo = targetLOD.m_nodeInfos[i];
 
             // first get rid of existing data
@@ -332,6 +331,7 @@ namespace EMotionFX
             // if the node exists in both models
             if (copyNode)
             {
+                const NodeLODInfo& sourceNodeInfo = sourceLOD.m_nodeInfos[ copyNode->GetNodeIndex() ];
                 // copy over the mesh and collision mesh
                 if (sourceNodeInfo.m_mesh)
                 {
@@ -574,8 +574,7 @@ namespace EMotionFX
         // iterate over the all nodes in the actor
         for (size_t n = 0; n < numNodes; ++n)
         {
-            // get the current node and the pointer to the mesh for the given lod level
-            Node* node = m_skeleton->GetNode(n);
+            // get the pointer to the mesh for the given lod level
             Mesh* mesh = GetMesh(geometryLODLevel, n);
 
             // skip nodes without meshes
@@ -604,7 +603,7 @@ namespace EMotionFX
 
                     // if the current skinning influence is linked to a node which is disabled in the given
                     // skeletal LOD we will end up with a badly skinned character, set its flag to conflict true
-                    if (node->GetSkeletalLODStatus(skeletalLODLevel) == false)
+                    if (nodeNr < numNodes && m_skeleton->GetNode(nodeNr)->GetSkeletalLODStatus(skeletalLODLevel) == false)
                     {
                         conflictNodeFlags[nodeNr] = 1;
                     }
@@ -701,7 +700,7 @@ namespace EMotionFX
         const size_t numLODs = GetNumLODLevels();
 
         // for all LODs, get rid of all the morph setups for each geometry LOD
-        for (MorphSetup* morphSetup : m_morphSetups)
+        for (MorphSetup*& morphSetup : m_morphSetups)
         {
             if (morphSetup)
             {
@@ -918,18 +917,20 @@ namespace EMotionFX
     bool Actor::MapNodeMotionSource(const char* sourceNodeName, const char* destNodeName)
     {
         // find the source node index
-        const size_t sourceNodeIndex = m_skeleton->FindNodeByNameNoCase(sourceNodeName)->GetNodeIndex();
-        if (sourceNodeIndex == InvalidIndex)
+        const Node* sourceNode = m_skeleton->FindNodeByNameNoCase(sourceNodeName);
+        if (!sourceNode || sourceNode->GetNodeIndex() == InvalidIndex)
         {
             return false;
         }
+        const size_t sourceNodeIndex = sourceNode->GetNodeIndex();
 
         // find the dest node index
-        const size_t destNodeIndex = m_skeleton->FindNodeByNameNoCase(destNodeName)->GetNodeIndex();
-        if (destNodeIndex == InvalidIndex)
+        const Node* destNode = m_skeleton->FindNodeByNameNoCase(destNodeName);
+        if (!destNode || destNode->GetNodeIndex() == InvalidIndex)
         {
             return false;
         }
+        const size_t destNodeIndex = destNode->GetNodeIndex();
 
         // allocate the data if we haven't already
         if (m_nodeMirrorInfos.empty())
