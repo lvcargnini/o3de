@@ -600,6 +600,10 @@ namespace Archive
                 m_archiveStream->Write(sizeof(currentDeletedBlockIt->m_size), &currentDeletedBlockIt->m_size);
             }
         }
+        else
+        {
+            m_archiveHeader.m_firstDeletedBlockOffset = DeletedBlockOffsetSentinel;
+        }
 
         // Update the Archive uncompressed TOC block offset table size
         // As removed files block offset table entries aren't removed from the archive

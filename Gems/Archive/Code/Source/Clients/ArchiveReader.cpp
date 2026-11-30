@@ -411,7 +411,8 @@ namespace Archive
     {
         // Calculate the start offset where to read the file content from
         // It must be within the the range of [offset, offset + size)
-        AZ::IO::OffsetType readOffset = AZStd::clamp(offset, offset + fileSettings.m_startOffset, offset + fileSize);
+        const AZ::u64 clampedStartOffset = AZStd::min(fileSettings.m_startOffset, fileSize);
+        AZ::IO::OffsetType readOffset = offset + clampedStartOffset;
         // Next clamp the bytesToRead to not read pass the end of the file
         AZ::IO::SizeType bytesAvailableForRead = (offset + fileSize) - readOffset;
 
