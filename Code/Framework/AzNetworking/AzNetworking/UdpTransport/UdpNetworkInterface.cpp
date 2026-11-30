@@ -253,6 +253,11 @@ namespace AzNetworking
                 GetMetrics().m_recvBytesUncompressed += flagSerializer.GetReadSize();
             }
 
+            if (!m_compressor && header.IsPacketFlagSet(PacketFlag::Compressed))
+            {
+                AZLOG_ERROR("UdpNetworkInterface - Received a compressed packet but no UDP compressor is available.");
+                continue;
+            }
             if (m_compressor && header.IsPacketFlagSet(PacketFlag::Compressed))
             {
                 // Only the payload is compressed
@@ -338,16 +343,18 @@ namespace AzNetworking
         m_packetTimeoutQueue.UpdateTimeouts([this](TimeoutQueue::TimeoutItem& item) { return HandlePacketTimeout(item); }, static_cast<int32_t>(net_MaxTimeoutsPerFrame));
 
         // Delete any connections we've disconnected, except, while StopListening waits, one whose goodbye is unacked
-        AZStd::erase_if(m_removedConnections, [this](const RemovedConnection& removedConnection)
+        AZStd::vector<RemovedConnection> pendingRemoves;
+        pendingRemoves.swap(m_removedConnections);
+        for (const RemovedConnection& removedConnection : pendingRemoves)
         {
             if (removedConnection.m_connection->IsTerminatePending() && AZ::GetElapsedTimeMs() < m_terminateWaitEndMs)
             {
-                return false;
+                m_removedConnections.push_back(removedConnection);
+                continue;
             }
             m_connectionListener.OnDisconnect(removedConnection.m_connection, removedConnection.m_reason, removedConnection.m_endpoint);
             m_connectionSet.DeleteConnection(removedConnection.m_connection->GetConnectionId()); // Will delete the connection
-            return true;
-        });
+        }
 
         // Update metrics
         GetMetrics().m_sendPackets = m_socket->GetSentPackets();
@@ -753,6 +760,13 @@ namespace AzNetworking
         }
 
         connection->m_state = ConnectionState::Disconnecting;
+        for (const RemovedConnection& existing : m_removedConnections)
+        {
+            if (existing.m_connection == connection)
+            {
+                return;
+            }
+        }
         m_removedConnections.emplace_back(RemovedConnection{ connection, reason, endpoint });
     }
 
