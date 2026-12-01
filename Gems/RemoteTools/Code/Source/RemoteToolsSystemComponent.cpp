@@ -119,14 +119,6 @@ namespace RemoteTools
         }
         {
             AZStd::lock_guard<AZStd::mutex> lock(m_inboxMutex);
-            for (auto& [key, messages] : m_inbox)
-            {
-                for (AzFramework::RemoteToolsMessage* msg : messages)
-                {
-                    delete msg;
-                }
-                messages.clear();
-            }
             m_inbox.clear();
         }
     }
