@@ -134,6 +134,11 @@ namespace AZ::RHI
         return resultCode;
     }
 
+    void DeviceSwapChain::SetDimensions(const SwapChainDimensions& dimensions)
+    {
+        m_descriptor.m_dimensions = dimensions;
+    }
+
     void DeviceSwapChain::ShutdownInternal()
     {
         m_images.clear();

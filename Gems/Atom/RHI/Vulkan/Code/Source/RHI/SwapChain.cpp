@@ -80,9 +80,27 @@ namespace AZ
                 m_pendingRecreation = false;
                 VkSwapchainKHR oldSwapchain = m_nativeSwapChain;
                 ShutdownImages();
-                CreateSwapchain();
+                const RHI::ResultCode result = CreateSwapchain();
+                if (oldSwapchain == m_nativeSwapChain)
+                {
+                    m_nativeSwapChain = VK_NULL_HANDLE;
+                }
                 // Destroy the old swapchain AFTER creating the new one (because it's used for building the new one)
                 InvalidateNativeSwapChain(oldSwapchain);
+                if (result != RHI::ResultCode::Success)
+                {
+                    m_dimensions.m_imageCount = 0;
+                    m_pendingRecreation = true;
+                }
+
+                RHI::SwapChainDimensions nativeDimensions = m_dimensions;
+                // [ATOM-4840] This is a workaround when the windows is minimized (0x0 size).
+                // Add proper support to handle this case.
+                nativeDimensions.m_imageHeight = AZStd::max(m_dimensions.m_imageHeight, 1u);
+                nativeDimensions.m_imageWidth = AZStd::max(m_dimensions.m_imageWidth, 1u);
+                nativeDimensions.m_imageFormat = ConvertFormat(m_surfaceFormat.format);
+                SetDimensions(nativeDimensions);
+
                 InitImages();
 
                 return true;
@@ -213,7 +231,16 @@ namespace AZ
             auto& presentationQueue = device.GetCommandQueueContext().GetOrCreatePresentationCommandQueue(*this);
             m_presentationQueue = &presentationQueue;
 
-            CreateSwapchain();
+            const RHI::ResultCode result = CreateSwapchain();
+            if (oldSwapchain == m_nativeSwapChain)
+            {
+                m_nativeSwapChain = VK_NULL_HANDLE;
+            }
+            if (result != RHI::ResultCode::Success)
+            {
+                m_dimensions.m_imageCount = 0;
+                m_pendingRecreation = true;
+            }
 
             if (nativeDimensions)
             {
@@ -642,7 +669,14 @@ namespace AZ
                 acquiredImageIndex);
 
             RHI::ResultCode result = ConvertResult(vkResult);
-            RETURN_RESULT_IF_UNSUCCESSFUL(result);
+            if (result != RHI::ResultCode::Success)
+            {
+                // Do not recycle a semaphore from a failed/suboptimal acquire because it may have been signaled
+                // (e.g. VK_SUBOPTIMAL_KHR) or left in an unknown state.
+                imageAvailableSemaphore->SetRecycleValue(false);
+                semaphoreAllocator.DeAllocate(imageAvailableSemaphore);
+                return result;
+            }
 
             if (m_currentFrameContext.m_imageAvailableSemaphore)
             {

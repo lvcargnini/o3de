@@ -123,6 +123,9 @@ namespace AZ::RHI
         //! Initialized all the images.
         ResultCode InitImages();
 
+        //! Updates the descriptor dimensions with the native platform dimensions.
+        void SetDimensions(const SwapChainDimensions& dimensions);
+
         //! Return the xr system interface
         RHI::XRRenderingInterface* GetXRSystem() const;
 

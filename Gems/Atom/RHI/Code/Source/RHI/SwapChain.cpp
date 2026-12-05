@@ -272,7 +272,7 @@ namespace AZ::RHI
         IterateObjects<DeviceSwapChain>(
             [&recreated]([[maybe_unused]] auto deviceIndex, auto deviceSwapChain)
             {
-                recreated = deviceSwapChain->ProcessRecreation();
+                recreated |= deviceSwapChain->ProcessRecreation();
             });
 
         if (recreated)
