@@ -1017,8 +1017,8 @@ void CCryEditDoc::SaveUnsavedNestedPrefabs(const QString& backupLevelFolder)
         }
 
         // Template paths are relative to their scan folder; keep only the file name if one is not.
-        AZ::IO::Path relativePath = AZ::IO::Path(dirtyTemplatePath).LexicallyNormal();
-        if (relativePath.IsAbsolute() || relativePath.Native().starts_with(".."))
+        AZ::IO::Path relativePath = AZ::IO::Path(dirtyTemplatePath.Native()).LexicallyNormal();
+        if (relativePath.HasRootPath() || relativePath.Native().starts_with(".."))
         {
             relativePath = relativePath.Filename();
         }
