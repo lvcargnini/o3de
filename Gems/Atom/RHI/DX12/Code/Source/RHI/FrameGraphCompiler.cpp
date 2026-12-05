@@ -411,6 +411,7 @@ namespace AZ
                 transition.StateBefore = buffer.m_initialAttachmentState;
                 logger.SetStateBefore(transition.StateBefore);
 
+                Scope* scopeBefore = rootScope;
                 if (firstScope.IsResourceDiscarded(*scopeAttachment))
                 {
                     if (auto afterState = GetBufferDiscardResourceState(*scopeAttachment, ConvertBufferBindFlags(buffer.GetDescriptor().m_bindFlags)))
@@ -424,6 +425,7 @@ namespace AZ
                             firstScope.QueuePreDiscardTransition(transition);
 
                             transition.StateBefore = transition.StateAfter;
+                            scopeBefore = &firstScope;
                             logger.SetStateBefore(transition.StateBefore);
                         }
                     }
@@ -432,7 +434,6 @@ namespace AZ
                 // Reset the initial state of the buffer back to common since we consumed it.
                 buffer.m_initialAttachmentState = D3D12_RESOURCE_STATE_COMMON;
 
-                Scope* scopeBefore = rootScope;
                 while (scopeAttachment)
                 {
                     Scope& scopeAfter = static_cast<Scope&>(scopeAttachment->GetScope());
