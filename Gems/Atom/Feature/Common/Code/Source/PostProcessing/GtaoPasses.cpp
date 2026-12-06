@@ -96,6 +96,11 @@ namespace AZ
                         bool blurEnabled = gtaoEnabled && aoSettings->GetEnableBlur();
                         bool downsampleEnabled = gtaoEnabled && aoSettings->GetEnableDownsample();
 
+                        const bool childEnableStateChanged =
+                            m_blurParentPass->IsEnabled() != blurEnabled ||
+                            m_downsamplePass->IsEnabled() != downsampleEnabled ||
+                            m_upsamplePass->IsEnabled() != downsampleEnabled;
+
                         m_blurParentPass->SetEnabled(blurEnabled);
                         if (blurEnabled)
                         {
@@ -109,6 +114,13 @@ namespace AZ
 
                         m_downsamplePass->SetEnabled(downsampleEnabled);
                         m_upsamplePass->SetEnabled(downsampleEnabled);
+
+                        if (childEnableStateChanged)
+                        {
+                            // Refresh child normal/fallback attachment bindings immediately so this frame does not
+                            // execute newly enabled children with stale fallback connections.
+                            UpdateConnectedBindings();
+                        }
                     }
                 }
             }
