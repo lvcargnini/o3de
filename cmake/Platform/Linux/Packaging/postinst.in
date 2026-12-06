@@ -48,16 +48,21 @@ X-GNOME-Autostart-enabled=true\n\
 
     pushd @CPACK_PACKAGING_INSTALL_PREFIX@
 
+    SUDO=""
+    if [ "${EUID:-$(id -u)}" -ne 0 ]; then
+        SUDO="sudo"
+    fi
+
     # Clear out any previously generated egg-info linked folder (as a result of the installer build)
-    sudo rm -rf scripts/o3de/o3de.egg-info
+    ${SUDO} rm -rf scripts/o3de/o3de.egg-info
 
     # The following folders must be writeable to support the egg-info creation during the bootstrapping of 
     # python.
-    sudo chmod a+w Tools/LyTestTools
-    sudo chmod a+w Tools/RemoteConsole/ly_remote_console
-    sudo chmod a+w Gems/Atom/RPI/Tools
-    sudo chmod a+w Gems/AtomLyIntegration/TechnicalArt/DccScriptingInterface
-    sudo chmod a+w scripts/o3de
+    ${SUDO} chmod a+w Tools/LyTestTools
+    ${SUDO} chmod a+w Tools/RemoteConsole/ly_remote_console
+    ${SUDO} chmod a+w Gems/Atom/RPI/Tools
+    ${SUDO} chmod a+w Gems/AtomLyIntegration/TechnicalArt/DccScriptingInterface
+    ${SUDO} chmod a+w scripts/o3de
 
     popd
 } &> /dev/null # hide output
