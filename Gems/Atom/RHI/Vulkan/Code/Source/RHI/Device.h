@@ -134,6 +134,7 @@ namespace AZ
             SwapChainSemaphoreAllocator& GetSwapChainSemaphoreAllocator();
 
             const AZStd::vector<VkQueueFamilyProperties>& GetQueueFamilyProperties() const;
+            uint32_t GetCreatedQueueCount(uint32_t familyIndex) const;
 
             AsyncUploadQueue& GetAsyncUploadQueue();
 
@@ -243,6 +244,7 @@ namespace AZ
             AZStd::unique_ptr<LoaderContext> m_loaderContext;
 
             AZStd::vector<VkQueueFamilyProperties> m_queueFamilyProperties;
+            AZStd::vector<uint32_t> m_createdQueueCountsPerFamily;
             RHI::Ptr<AsyncUploadQueue> m_asyncUploadQueue;
             CommandListAllocator m_commandListAllocator;
             SemaphoreAllocator m_semaphoreAllocator;

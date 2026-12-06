@@ -239,12 +239,17 @@ namespace AZ
 
         RHI::ResultCode CommandQueueContext::CreateQueue(Device& device, uint32_t& commandQueueIndex, uint32_t familyIndex, const char* name)
         {
-            const auto& queueFamilyProperties = device.GetQueueFamilyProperties();
-            // Check if we already achieved the max number of queues for this family.
-            if (m_numCreatedQueuesPerFamily[familyIndex] >= queueFamilyProperties[familyIndex].queueCount)
+            const uint32_t maxQueueCount = device.GetCreatedQueueCount(familyIndex);
+            AZ_Assert(maxQueueCount > 0, "No queues were created on the logical device for queue family %u.", familyIndex);
+            if (maxQueueCount == 0)
+            {
+                return RHI::ResultCode::InvalidOperation;
+            }
+            // Check if we already achieved the max number of queues created on the logical device for this family.
+            if (m_numCreatedQueuesPerFamily[familyIndex] >= maxQueueCount)
             {
                 // We need to reuse a previously created queue.
-                uint32_t newQueueIndex = (m_numCreatedQueuesPerFamily[familyIndex] % queueFamilyProperties[familyIndex].queueCount);
+                uint32_t newQueueIndex = (m_numCreatedQueuesPerFamily[familyIndex] % maxQueueCount);
                 // Find the command queue with the provided family and queue indices.
                 auto findIt = AZStd::find_if(m_commandQueues.begin(), m_commandQueues.end(), [&familyIndex, &newQueueIndex](const RHI::Ptr<CommandQueue>& commandQueue)
                 {
@@ -336,6 +341,12 @@ namespace AZ
                     continue;
                 }
 
+                const uint32_t createdQueueCount = device.GetCreatedQueueCount(familyIndex);
+                if (createdQueueCount == 0)
+                {
+                    continue;
+                }
+
                 QueueSelection newSelection;
                 const VkQueueFamilyProperties& queueProperties = queueFamilyProperties[familyIndex];
                 // First check if it has the necessary flags.
@@ -348,7 +359,7 @@ namespace AZ
                 // Calculate the flags that are not matched with the ones we are looking for.
                 // We use it to compare which selection is better.
                 newSelection.m_remainingFlags = RHI::ResetBits(queueProperties.queueFlags, flags);
-                newSelection.m_newQueue = m_numCreatedQueuesPerFamily[familyIndex] < queueProperties.queueCount;
+                newSelection.m_newQueue = m_numCreatedQueuesPerFamily[familyIndex] < createdQueueCount;
 
                 // Check if this queue is a better selection.
                 if (newSelection > queueSelection)
