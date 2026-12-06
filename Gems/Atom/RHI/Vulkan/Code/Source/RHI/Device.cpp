@@ -227,9 +227,11 @@ namespace AZ
             // [GFX TODO][ATOM-286] Figure out if we care about queue priority (currently: maximum of 3 queues per family)
             AZStd::array<float, 3> queuePriority{ 1.0f, 1.0f, 1.0f };
 
+            m_createdQueueCountsPerFamily.assign(m_queueFamilyProperties.size(), 0);
             for (auto [familyIndex, queueCount] : queueCounts)
             {
                 queueCount = AZStd::min(queueCount, m_queueFamilyProperties[familyIndex].queueCount);
+                m_createdQueueCountsPerFamily[familyIndex] = queueCount;
 
                 queueCreateInfo.queueFamilyIndex = static_cast<uint32_t>(familyIndex);
                 queueCreateInfo.queueCount = queueCount;
@@ -820,6 +822,11 @@ namespace AZ
         const AZStd::vector<VkQueueFamilyProperties>& Device::GetQueueFamilyProperties() const
         {
             return m_queueFamilyProperties;
+        }
+
+        uint32_t Device::GetCreatedQueueCount(uint32_t familyIndex) const
+        {
+            return familyIndex < m_createdQueueCountsPerFamily.size() ? m_createdQueueCountsPerFamily[familyIndex] : 0;
         }
 
         AsyncUploadQueue& Device::GetAsyncUploadQueue()
