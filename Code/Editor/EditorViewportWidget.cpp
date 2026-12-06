@@ -2003,6 +2003,12 @@ void EditorViewportWidget::UpdateScene()
 void EditorViewportWidget::SetAsActiveViewport()
 {
     auto viewportContextManager = AZ::Interface<AZ::RPI::ViewportContextRequestsInterface>::Get();
+    if (!viewportContextManager)
+    {
+        AZ_Error("EditorViewportWidget", false, "ViewportContextRequestsInterface is not registered. Ensure the project is configured with Atom/RPI enabled.");
+        m_pPrimaryViewport = this;
+        return;
+    }
 
     const AZ::Name defaultContextName = viewportContextManager->GetDefaultViewportContextName();
 

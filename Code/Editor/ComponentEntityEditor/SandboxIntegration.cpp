@@ -639,6 +639,10 @@ void SandboxIntegrationManager::GoToEntitiesInViewports(const AzToolsFramework::
     aabb.GetAsSphere(center, radius);
 
     auto viewportContextManager = AZ::Interface<AZ::RPI::ViewportContextRequestsInterface>::Get();
+    if (!viewportContextManager)
+    {
+        return;
+    }
     const int viewCount = GetIEditor()->GetViewManager()->GetViewCount(); // legacy call
     for (int viewIndex = 0; viewIndex < viewCount; ++viewIndex)
     {
