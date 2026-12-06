@@ -16,6 +16,9 @@
 #include <Atom/RPI.Public/Shader/Shader.h>
 #include <Atom/RPI.Public/Shader/ShaderResourceGroup.h>
 #include <AzCore/std/parallel/atomic.h>
+#include <AzCore/std/parallel/condition_variable.h>
+#include <AzCore/std/parallel/mutex.h>
+#include <AzCore/std/parallel/thread.h>
 
 namespace AZ
 {
@@ -191,6 +194,14 @@ namespace AZ
 
             // Scope producer for copy image or buffer to read-back buffer
             AZStd::shared_ptr<AZ::RHI::ScopeProducer> m_copyScopeProducer;
+
+            // Synchronization for WaitOnCpuAsync lifetime so destruction is safe from any thread
+            // (including from within the readback callback itself).
+            AZStd::mutex m_asyncWaitMutex;
+            AZStd::condition_variable m_asyncWaitCv;
+            bool m_asyncWaitActive = false;
+            AZStd::thread::id m_asyncWaitThreadId;
+            AZStd::shared_ptr<AZStd::atomic<bool>> m_aliveFlag;
         };
         
     }   // namespace RPI
