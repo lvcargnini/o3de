@@ -420,7 +420,7 @@ void CCryEditDoc::SerializeViewSettings(CXmlArchive& xmlAr)
                 AZ::Quaternion::CreateFromEulerRadiansZYX(LYAng3ToAZVec3(va)), LYVec3ToAZVec3(vp));
 
             auto viewportContextManager = AZ::Interface<AZ::RPI::ViewportContextRequestsInterface>::Get();
-            if (auto viewportContext = viewportContextManager->GetViewportContextById(i))
+            if (auto viewportContext = viewportContextManager ? viewportContextManager->GetViewportContextById(i) : nullptr)
             {
                 viewportContext->SetCameraTransform(tm);
             }

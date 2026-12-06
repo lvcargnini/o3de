@@ -26,7 +26,7 @@ namespace SandboxEditor
     void SetDefaultViewportCameraPosition(const AZ::Vector3& position)
     {
         auto viewportContextManager = AZ::Interface<AZ::RPI::ViewportContextRequestsInterface>::Get();
-        if (auto viewportContext = viewportContextManager->GetDefaultViewportContext())
+        if (auto viewportContext = viewportContextManager ? viewportContextManager->GetDefaultViewportContext() : nullptr)
         {
             SetViewportCameraPosition(viewportContext->GetId(), position);
         }
@@ -41,7 +41,7 @@ namespace SandboxEditor
     void SetDefaultViewportCameraRotation(const float pitch, const float yaw)
     {
         auto viewportContextManager = AZ::Interface<AZ::RPI::ViewportContextRequestsInterface>::Get();
-        if (auto viewportContext = viewportContextManager->GetDefaultViewportContext())
+        if (auto viewportContext = viewportContextManager ? viewportContextManager->GetDefaultViewportContext() : nullptr)
         {
             SetViewportCameraRotation(viewportContext->GetId(), pitch, yaw);
         }
@@ -61,7 +61,7 @@ namespace SandboxEditor
     void SetDefaultViewportCameraTransform(const AZ::Transform& transform)
     {
         auto viewportContextManager = AZ::Interface<AZ::RPI::ViewportContextRequestsInterface>::Get();
-        if (auto viewportContext = viewportContextManager->GetDefaultViewportContext())
+        if (auto viewportContext = viewportContextManager ? viewportContextManager->GetDefaultViewportContext() : nullptr)
         {
             SetViewportCameraTransform(viewportContext->GetId(), transform);
         }
@@ -96,7 +96,7 @@ namespace SandboxEditor
     void InterpolateDefaultViewportCameraToTransform(const AZ::Transform& transform, const float duration)
     {
         auto viewportContextManager = AZ::Interface<AZ::RPI::ViewportContextRequestsInterface>::Get();
-        if (auto viewportContext = viewportContextManager->GetDefaultViewportContext())
+        if (auto viewportContext = viewportContextManager ? viewportContextManager->GetDefaultViewportContext() : nullptr)
         {
             InterpolateViewportCameraToTransform(viewportContext->GetId(), transform, duration);
         }
@@ -130,7 +130,7 @@ namespace SandboxEditor
     void HandleDefaultViewportCameraTransitionFromSetting(const AZ::Transform& transform)
     {
         auto viewportContextManager = AZ::Interface<AZ::RPI::ViewportContextRequestsInterface>::Get();
-        if (auto viewportContext = viewportContextManager->GetDefaultViewportContext())
+        if (auto viewportContext = viewportContextManager ? viewportContextManager->GetDefaultViewportContext() : nullptr)
         {
             HandleViewportCameraTransitionFromSetting(viewportContext->GetId(), transform);
         }
@@ -184,7 +184,7 @@ namespace SandboxEditor
     AZ::Transform GetDefaultViewportCameraTransform()
     {
         auto viewportContextManager = AZ::Interface<AZ::RPI::ViewportContextRequestsInterface>::Get();
-        if (auto viewportContext = viewportContextManager->GetDefaultViewportContext())
+        if (auto viewportContext = viewportContextManager ? viewportContextManager->GetDefaultViewportContext() : nullptr)
         {
             return GetViewportCameraTransform(viewportContext->GetId());
         }
