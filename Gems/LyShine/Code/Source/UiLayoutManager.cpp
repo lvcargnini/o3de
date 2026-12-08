@@ -134,30 +134,15 @@ void UiLayoutManager::AddToRecomputeLayoutList(AZ::EntityId entityId)
             }
         }
 
-        // Remove element's children from the list
-        LyShine::EntityArray descendants;
-        UiElementBus::Event(
-            entityId,
-            &UiElementBus::Events::FindDescendantElements,
-            []([[maybe_unused]] const AZ::Entity* entity)
-            {
-                return true;
-            },
-            descendants);
-
-        m_elementsToRecomputeLayout.remove_if(
-            [descendants](const AZ::EntityId& e)
-            {
-                for (auto descendant : descendants)
+        // Remove element's children from the list without traversing its entire descendant subtree
+        if (!m_elementsToRecomputeLayout.empty())
+        {
+            m_elementsToRecomputeLayout.remove_if(
+                [this, entityId](const AZ::EntityId& e)
                 {
-                    if (descendant->GetId() == e)
-                    {
-                        return true;
-                    }
-                }
-                return false;
-            }
-            );
+                    return IsParentOfElement(entityId, e);
+                });
+        }
 
         // Add element to list
         m_elementsToRecomputeLayout.push_back(entityId);
