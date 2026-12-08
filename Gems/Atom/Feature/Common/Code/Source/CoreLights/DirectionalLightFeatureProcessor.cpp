@@ -252,6 +252,11 @@ namespace AZ
                         break;
                     }
                 }
+                const bool shadowDataNeedsUpdate = segmentsNeedUpdate ||
+                    property.m_borderDepthsForSegmentsNeedsUpdate ||
+                    property.m_shadowmapViewNeedsUpdate ||
+                    (m_previousExcludeCvarValue != r_excludeItemsInSmallerShadowCascades);
+
                 if (segmentsNeedUpdate)
                 {
                     UpdateViewsOfCascadeSegments(m_shadowingLightHandle, static_cast<uint16_t>(cascadeCount));
@@ -275,7 +280,10 @@ namespace AZ
                     property.m_shadowmapViewNeedsUpdate = false;
                     m_previousExcludeCvarValue = r_excludeItemsInSmallerShadowCascades;
                 }
-                SetShadowParameterToShadowData(m_shadowingLightHandle);
+                if (shadowDataNeedsUpdate || m_shadowBufferNeedsUpdate)
+                {
+                    SetShadowParameterToShadowData(m_shadowingLightHandle);
+                }
             }
 
             if (m_lightBufferNeedsUpdate)
@@ -290,6 +298,14 @@ namespace AZ
                     handlerIt.second.UpdateBuffer(m_shadowData.at(handlerIt.first).GetDataVector());
                 }
                 m_shadowBufferNeedsUpdate = false;
+            }
+            if (m_esmParameterBufferNeedsUpdate)
+            {
+                for (auto& handlerIt : m_esmParameterBufferHandlers)
+                {
+                    handlerIt.second.UpdateBuffer(m_esmParameterData.at(handlerIt.first).GetDataVector());
+                }
+                m_esmParameterBufferNeedsUpdate = false;
             }
         }
 
@@ -348,7 +364,6 @@ namespace AZ
                     auto itr = m_esmParameterBufferHandlers.find(view.get());
                     if (itr != m_esmParameterBufferHandlers.end())
                     {
-                        itr->second.UpdateBuffer(m_esmParameterData.at(view.get()).GetDataVector());
                         itr->second.UpdateSrg(viewSrg);
                     }
                     viewSrg->SetConstant(m_shadowIndexDirectionalLightIndex, rawShadowIndex);
@@ -971,6 +986,7 @@ namespace AZ
 
             ++m_shadowBufferNameIndex;
             m_shadowBufferNeedsUpdate = true;
+            m_esmParameterBufferNeedsUpdate = true;
         }
 
         void DirectionalLightFeatureProcessor::CacheRenderPipelineIdsForPersistentView()
