@@ -483,6 +483,7 @@ namespace AZ::Render
         // Find a new m_primaryProjectedShadowmapsPass. This needs to be the first ProjectedShadowmapsPass
         // in the list of pipelines to ensure it calculates the shadows before any other pipelines need it.
         bool found = false;
+        bool primaryPassChanged = false;
         for (RPI::RenderPipelinePtr pipeline : GetParentScene()->GetRenderPipelines())
         {
             auto itr = m_projectedShadowmapsPasses.find(pipeline.get());
@@ -491,6 +492,7 @@ namespace AZ::Render
                 ProjectedShadowmapsPass* pass = itr->second;
                 if (m_primaryProjectedShadowmapsPass != pass)
                 {
+                    primaryPassChanged = true;
                     if (m_primaryProjectedShadowmapsPass != nullptr)
                     {
                         for (RPI::Ptr<RPI::Pass> child : m_primaryProjectedShadowmapsPass->GetChildren())
@@ -514,6 +516,10 @@ namespace AZ::Render
         }
         if (!found)
         {
+            if (m_primaryProjectedShadowmapsPass != nullptr)
+            {
+                primaryPassChanged = true;
+            }
             m_primaryProjectedShadowmapsPass = nullptr;
             m_primaryShadowPipeline = nullptr;
         }
@@ -524,6 +530,7 @@ namespace AZ::Render
             EsmShadowmapsPass* firstEsmShadomapsPass = m_esmShadowmapsPasses.at(m_primaryProjectedShadowmapsPass->GetRenderPipeline());
             if (firstEsmShadomapsPass != m_primaryEsmShadowmapsPass)
             {
+                primaryPassChanged = true;
                 if (m_primaryEsmShadowmapsPass != nullptr)
                 {
                     m_primaryEsmShadowmapsPass->SetEnabledComputation(false);
@@ -536,6 +543,7 @@ namespace AZ::Render
         }
         else if (m_primaryEsmShadowmapsPass != nullptr)
         {
+            primaryPassChanged = true;
             // Either there's no primary projected shadowmaps pass, or there is but there's no esm pass on the same pipeline, so disable
             // the primary esm pass if necessary.
             RPI::PassFilter esmPassFilter = RPI::PassFilter::CreateWithTemplateName(AZ_NAME_LITERAL("EsmShadowmapsTemplate"), m_primaryShadowPipeline);
@@ -557,7 +565,10 @@ namespace AZ::Render
             CreateClearShadowDrawPacket();
         }
 
-        m_shadowmapPassNeedsUpdate = true;
+        if (primaryPassChanged || (m_primaryProjectedShadowmapsPass && !m_atlasImage))
+        {
+            m_shadowmapPassNeedsUpdate = true;
+        }
     }
     
     void ProjectedShadowFeatureProcessor::UpdateFilterParameters()
@@ -815,14 +826,28 @@ namespace AZ::Render
         }
         m_atlas.Finalize();
 
+        const uint32_t shadowmapSize = static_cast<uint32_t>(m_atlas.GetBaseShadowmapSize());
+        const uint16_t arraySliceCount = m_atlas.GetArraySliceCount();
+
+        auto isMatchingAtlas = [shadowmapSize, arraySliceCount](const Data::Instance<RPI::AttachmentImage>& existingImage) -> bool
+        {
+            if (!existingImage)
+            {
+                return false;
+            }
+            const RHI::ImageDescriptor& existingDesc = existingImage->GetDescriptor();
+            return existingDesc.m_size.m_width == shadowmapSize &&
+                existingDesc.m_size.m_height == shadowmapSize &&
+                existingDesc.m_arraySize == arraySliceCount;
+        };
+
         auto createAtlas = [&](RHI::Format format, RHI::ImageBindFlags bindFlags, RHI::ImageAspectFlags aspectFlags, AZStd::string name)
             ->Data::Instance<RPI::AttachmentImage>
         {
             RHI::ImageDescriptor imageDescriptor;
-            const uint32_t shadowmapSize = static_cast<uint32_t>(m_atlas.GetBaseShadowmapSize());
             imageDescriptor.m_size = RHI::Size(shadowmapSize, shadowmapSize, 1);
             imageDescriptor.m_format = format;
-            imageDescriptor.m_arraySize = m_atlas.GetArraySliceCount();
+            imageDescriptor.m_arraySize = arraySliceCount;
             imageDescriptor.m_bindFlags |= bindFlags;
             imageDescriptor.m_sharedQueueMask = RHI::HardwareQueueClassMask::Graphics;
 
@@ -838,27 +863,35 @@ namespace AZ::Render
             return RPI::AttachmentImage::Create(createImageRequest);
         };
 
-        m_atlasImage = createAtlas(RHI::Format::D32_FLOAT, RHI::ImageBindFlags::Depth, RHI::ImageAspectFlags::Depth, "ProjectedShadowAtlas");
+        if (!isMatchingAtlas(m_atlasImage))
+        {
+            m_atlasImage = createAtlas(RHI::Format::D32_FLOAT, RHI::ImageBindFlags::Depth, RHI::ImageAspectFlags::Depth, "ProjectedShadowAtlas");
+        }
 
         for (auto& [key, projectedShadowmapsPass] : m_projectedShadowmapsPasses)
         {
             projectedShadowmapsPass->SetAtlasAttachmentImage(m_atlasImage);
-            projectedShadowmapsPass->QueueForBuildAndInitialization();
         }
 
         if (needsEsm)
         {
-            m_esmAtlasImage = createAtlas(
-                RHI::Format::R32_FLOAT, RHI::ImageBindFlags::ShaderReadWrite, RHI::ImageAspectFlags::Color, "ProjectedShadowAtlasESM");
+            if (!isMatchingAtlas(m_esmAtlasImage))
+            {
+                m_esmAtlasImage = createAtlas(
+                    RHI::Format::R32_FLOAT, RHI::ImageBindFlags::ShaderReadWrite, RHI::ImageAspectFlags::Color, "ProjectedShadowAtlasESM");
+            }
             for (auto& [key, esmShadowmapsPass] : m_esmShadowmapsPasses)
             {
                 esmShadowmapsPass->SetAtlasAttachmentImage(m_esmAtlasImage);
-                esmShadowmapsPass->QueueForBuildAndInitialization();
             }
         }
         else
         {
             m_esmAtlasImage = {};
+            for (auto& [key, esmShadowmapsPass] : m_esmShadowmapsPasses)
+            {
+                esmShadowmapsPass->SetAtlasAttachmentImage(m_esmAtlasImage);
+            }
         }
     }
 
