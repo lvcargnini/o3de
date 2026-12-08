@@ -11,7 +11,6 @@
 #include <AzCore/Serialization/Json/BaseJsonSerializer.h>
 #include <AzCore/Memory/Memory.h>
 #include <AzCore/std/string/string_view.h>
-#include <AzCore/std/string/regex.h>
 
 namespace AZ
 {
@@ -50,6 +49,5 @@ namespace AZ
     private:
         const AZStd::string m_zeroUuidString;
         const AZStd::string m_zeroUuidStringNoDashes;
-        AZStd::regex m_uuidFormat;
     };
 } // namespace AZ
