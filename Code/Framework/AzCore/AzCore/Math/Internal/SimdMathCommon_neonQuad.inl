@@ -350,32 +350,32 @@ namespace AZ
 
             AZ_MATH_INLINE float32x4_t CmpEq(float32x4_t arg1, float32x4_t arg2)
             {
-                return vreinterpretq_f32_s32(vceqq_f32(arg1, arg2));
+                return vreinterpretq_f32_u32(vceqq_f32(arg1, arg2));
             }
 
             AZ_MATH_INLINE float32x4_t CmpNeq(float32x4_t arg1, float32x4_t arg2)
             {
-                return vreinterpretq_f32_s32(vmvnq_s32(vceqq_f32(arg1, arg2)));
+                return vreinterpretq_f32_u32(vmvnq_u32(vceqq_f32(arg1, arg2)));
             }
 
             AZ_MATH_INLINE float32x4_t CmpGt(float32x4_t arg1, float32x4_t arg2)
             {
-                return vreinterpretq_f32_s32(vcgtq_f32(arg1, arg2));
+                return vreinterpretq_f32_u32(vcgtq_f32(arg1, arg2));
             }
 
             AZ_MATH_INLINE float32x4_t CmpGtEq(float32x4_t arg1, float32x4_t arg2)
             {
-                return vreinterpretq_f32_s32(vcgeq_f32(arg1, arg2));
+                return vreinterpretq_f32_u32(vcgeq_f32(arg1, arg2));
             }
 
             AZ_MATH_INLINE float32x4_t CmpLt(float32x4_t arg1, float32x4_t arg2)
             {
-                return vreinterpretq_f32_s32(vcltq_f32(arg1, arg2));
+                return vreinterpretq_f32_u32(vcltq_f32(arg1, arg2));
             }
 
             AZ_MATH_INLINE float32x4_t CmpLtEq(float32x4_t arg1, float32x4_t arg2)
             {
-                return vreinterpretq_f32_s32(vcleq_f32(arg1, arg2));
+                return vreinterpretq_f32_u32(vcleq_f32(arg1, arg2));
             }
 
             AZ_MATH_INLINE bool CmpAllEq(float32x4_t arg1, float32x4_t arg2)
@@ -430,32 +430,32 @@ namespace AZ
 
             AZ_MATH_INLINE int32x4_t CmpEq(int32x4_t arg1, int32x4_t arg2)
             {
-                return vceqq_s32(arg1, arg2);
+                return vreinterpretq_s32_u32(vceqq_s32(arg1, arg2));
             }
 
             AZ_MATH_INLINE int32x4_t CmpNeq(int32x4_t arg1, int32x4_t arg2)
             {
-                return vmvnq_s32(vceqq_s32(arg1, arg2));
+                return vreinterpretq_s32_u32(vmvnq_u32(vceqq_s32(arg1, arg2)));
             }
 
             AZ_MATH_INLINE int32x4_t CmpGt(int32x4_t arg1, int32x4_t arg2)
             {
-                return vcgtq_s32(arg1, arg2);
+                return vreinterpretq_s32_u32(vcgtq_s32(arg1, arg2));
             }
 
             AZ_MATH_INLINE int32x4_t CmpGtEq(int32x4_t arg1, int32x4_t arg2)
             {
-                return vcgeq_s32(arg1, arg2);
+                return vreinterpretq_s32_u32(vcgeq_s32(arg1, arg2));
             }
 
             AZ_MATH_INLINE int32x4_t CmpLt(int32x4_t arg1, int32x4_t arg2)
             {
-                return vcltq_s32(arg1, arg2);
+                return vreinterpretq_s32_u32(vcltq_s32(arg1, arg2));
             }
 
             AZ_MATH_INLINE int32x4_t CmpLtEq(int32x4_t arg1, int32x4_t arg2)
             {
-                return vcleq_s32(arg1, arg2);
+                return vreinterpretq_s32_u32(vcleq_s32(arg1, arg2));
             }
 
             AZ_MATH_INLINE bool CmpAllEq(int32x4_t arg1, int32x4_t arg2)
@@ -470,12 +470,12 @@ namespace AZ
 
             AZ_MATH_INLINE float32x4_t Select(float32x4_t arg1, float32x4_t arg2, float32x4_t mask)
             {
-                return vbslq_f32(mask, arg1, arg2);
+                return vbslq_f32(vreinterpretq_u32_f32(mask), arg1, arg2);
             }
 
             AZ_MATH_INLINE int32x4_t Select(int32x4_t arg1, int32x4_t arg2, int32x4_t mask)
             {
-                return vbslq_s32(mask, arg1, arg2);
+                return vbslq_s32(vreinterpretq_u32_s32(mask), arg1, arg2);
             }
 
             AZ_MATH_INLINE float32x4_t Reciprocal(float32x4_t value)
