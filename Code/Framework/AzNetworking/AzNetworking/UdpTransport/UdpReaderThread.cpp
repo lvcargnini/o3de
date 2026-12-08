@@ -190,6 +190,11 @@ namespace AzNetworking
                 }
 
                 IpAddress address;
+                if (receivedPackets.full())
+                {
+                    AZLOG_INFO("Received packet queue full, leaving data on the socket.");
+                    break;
+                }
                 const uint32_t bufferHead = static_cast<uint32_t>(receiveBuffer.GetSize());
                 if (bufferHead + MaxUdpTransmissionUnit >= receiveBuffer.GetCapacity())
                 {
