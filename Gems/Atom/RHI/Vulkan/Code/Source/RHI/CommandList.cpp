@@ -829,15 +829,16 @@ namespace AZ
                     device.GetFeatures().m_shadingRateTypeMask, RHI::ShadingRateTypeFlags::PerDraw | RHI::ShadingRateTypeFlags::PerRegion))
             {
                 const auto& subpasses = renderpass->GetDescriptor().m_subpassDescriptors;
+                const auto subpassesEnd = subpasses.begin() + renderpass->GetDescriptor().m_subpassCount;
                 auto findIt = AZStd::find_if(
                     subpasses.begin(),
-                    subpasses.begin() + renderpass->GetDescriptor().m_subpassCount,
+                    subpassesEnd,
                     [](const auto& subpassDesc)
                     {
                         return subpassDesc.m_fragmentShadingRateAttachment.IsValid();
                     });
 
-                if (findIt != subpasses.end())
+                if (findIt != subpassesEnd)
                 {
                     SetFragmentShadingRate(
                         RHI::ShadingRate::Rate1x1,
