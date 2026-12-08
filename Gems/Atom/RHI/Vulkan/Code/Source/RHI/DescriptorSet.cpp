@@ -9,6 +9,7 @@
 #include <RHI/BufferPool.h>
 #include <RHI/BufferView.h>
 #include <Atom/RHI.Reflect/Vulkan/Conversion.h>
+#include <RHI/Conversion.h>
 #include <RHI/DescriptorPool.h>
 #include <RHI/DescriptorSetLayout.h>
 #include <RHI/DescriptorSet.h>
@@ -16,6 +17,7 @@
 #include <RHI/ImageView.h>
 #include <RHI/MemoryView.h>
 #include <RHI/NullDescriptorManager.h>
+#include <RHI/PhysicalDevice.h>
 
 namespace AZ
 {
@@ -160,9 +162,11 @@ namespace AZ
                     }
                     else
                     {
-                        // if we are reading from a depth/stencil texture, then we use the depth/stencil read optimal layout instead of the generic shader read one
-                        imageInfo.imageLayout = RHI::CheckBitsAny(imageView->GetImage().GetAspectFlags(), RHI::ImageAspectFlags::DepthStencil) ?
-                            VK_IMAGE_LAYOUT_DEPTH_STENCIL_READ_ONLY_OPTIMAL : VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+                        // Match the image layout used by GetImageAttachmentLayout for shader-read depth/stencil images
+                        const auto& physicalDevice = static_cast<const PhysicalDevice&>(GetDevice().GetPhysicalDevice());
+                        const RHI::ImageAspectFlags imageAspects =
+                            RHI::FilterBits(imageView->GetImage().GetAspectFlags(), imageView->GetDescriptor().m_aspectFlags);
+                        imageInfo.imageLayout = GetImageShaderReadLayout(physicalDevice, imageAspects);
                     }
                 }
                 

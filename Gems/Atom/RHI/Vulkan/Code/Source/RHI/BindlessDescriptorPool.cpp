@@ -9,8 +9,10 @@
 #include <Atom_RHI_Vulkan_Platform.h>
 #include <RHI/BindlessDescriptorPool.h>
 #include <RHI/BufferView.h>
+#include <RHI/Conversion.h>
 #include <RHI/Device.h>
 #include <RHI/ImageView.h>
+#include <RHI/PhysicalDevice.h>
 #include <Atom/RHI.Reflect/VkAllocator.h>
 #include <Atom/RHI.Reflect/Vulkan/Conversion.h>
 #include <Atom/RHI/DeviceShaderResourceGroupData.h>
@@ -160,9 +162,10 @@ namespace AZ::Vulkan
 
         VkWriteDescriptorSet write = PrepareWrite(heapIndex, m_bindlessSrgDesc.m_roTextureIndex, VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE);
         VkDescriptorImageInfo imageInfo{};
-        imageInfo.imageLayout = RHI::CheckBitsAny(view->GetImage().GetAspectFlags(), RHI::ImageAspectFlags::DepthStencil)
-            ? VK_IMAGE_LAYOUT_DEPTH_STENCIL_READ_ONLY_OPTIMAL
-            : VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+        const auto& physicalDevice = static_cast<const PhysicalDevice&>(m_device->GetPhysicalDevice());
+        const RHI::ImageAspectFlags imageAspects =
+            RHI::FilterBits(view->GetImage().GetAspectFlags(), view->GetDescriptor().m_aspectFlags);
+        imageInfo.imageLayout = GetImageShaderReadLayout(physicalDevice, imageAspects);
 
         imageInfo.imageView = view->GetNativeImageView();
         write.pImageInfo = &imageInfo;
