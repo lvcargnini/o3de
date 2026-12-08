@@ -90,10 +90,12 @@ namespace MiniAudio
 
         MiniAudioPlaybackComponentConfig m_config;
         void OnConfigurationUpdated();
+        void ApplyConfigurationToSound();
 
         void LoadSound();
         void UnloadSound();
 
         AZStd::unique_ptr<ma_sound> m_sound;
+        AZ::Data::AssetId m_loadedSoundAssetId;
     };
 } // namespace MiniAudio
