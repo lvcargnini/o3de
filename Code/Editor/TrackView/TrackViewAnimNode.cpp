@@ -656,7 +656,7 @@ void CTrackViewAnimNode::UpdateTrackDefaultValue(float time, IAnimTrack* pTrack)
 bool CTrackViewAnimNode::SnapTimeToPrevKey(float& time) const
 {
     const float startTime = time;
-    float closestTrackTime = std::numeric_limits<float>::min();
+    float closestTrackTime = std::numeric_limits<float>::lowest();
     bool bFoundPrevKey = false;
 
     for (size_t i = 0; i < m_childNodes.size(); ++i)

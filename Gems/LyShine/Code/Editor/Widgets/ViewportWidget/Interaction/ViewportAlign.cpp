@@ -53,7 +53,7 @@ void ViewportAlign::AlignSelectedElements(EditorWindow* editorWindow, AlignType 
     HierarchyClipboard::BeginUndoableEntitiesChange(editorWindow, preChangeState);
 
     // get the AABB of each element plus the overall AABB of all the top level selected elements
-    const float minFloat = std::numeric_limits<float>::min();
+    const float minFloat = std::numeric_limits<float>::lowest();
     const float maxFloat = std::numeric_limits<float>::max();
     UiTransformInterface::Rect overallBoundingBox;
     overallBoundingBox.Set(maxFloat, minFloat, maxFloat, minFloat);
