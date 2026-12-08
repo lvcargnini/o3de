@@ -7,30 +7,10 @@
  */
 
 #include <AzCore/Serialization/Json/StackedString.h>
-#include <AzCore/std/string/fixed_string.h>
-#include <AzCore/std/ranges/join_view.h>
-#include <AzCore/std/ranges/transform_view.h>
+#include <charconv>
 
 namespace AZ
 {
-    //! For JSON Pointer "~" is the escape character and "/"
-    //! indicate the start of a reference token
-    //! They escape to '~' -> "~0' and `/` = "~1"
-    //! @return a fixed_string with max size for two characters
-    //! to accomodate the escape tokens
-    [[nodiscard]] static AZStd::fixed_string<2> EncodeJsonPointerCharacter(char elem)
-    {
-        switch (elem)
-        {
-        case JsonPointerEscape:
-            return AZStd::fixed_string<2>(JsonPointerEncodedEscape);
-        case JsonPointerReferenceTokenPrefix:
-            return AZStd::fixed_string<2>(JsonPointerEncodedReferenceTokenPrefix);
-        default:
-            return AZStd::fixed_string<2>{ elem };
-        }
-    }
-
     StackedString::StackedString(Format format)
         : m_format(format)
     {
@@ -52,14 +32,33 @@ namespace AZ
                 m_string += value;
                 return;
             case Format::JsonPointer:
-                m_string += '/';
-                // encode the escape characters in the reference token and flatten the view of fixed_strings
-                // to allow iteration over each chacter
-                for (char elem : value | AZStd::views::transform(&EncodeJsonPointerCharacter) | AZStd::views::join)
+            {
+                m_string.reserve(m_string.size() + 1 + value.size());
+                m_string.push_back(JsonPointerReferenceTokenPrefix);
+
+                constexpr char EscapeChars[] = { JsonPointerEscape, JsonPointerReferenceTokenPrefix, '\0' };
+                size_t segmentStart = 0;
+                while (segmentStart < value.size())
                 {
-                    m_string += elem;
+                    const size_t specialPos = value.find_first_of(EscapeChars, segmentStart);
+                    if (specialPos == AZStd::string_view::npos)
+                    {
+                        m_string.append(value.data() + segmentStart, value.size() - segmentStart);
+                        break;
+                    }
+
+                    if (specialPos > segmentStart)
+                    {
+                        m_string.append(value.data() + segmentStart, specialPos - segmentStart);
+                    }
+
+                    m_string += (value[specialPos] == JsonPointerEscape)
+                        ? JsonPointerEncodedEscape
+                        : JsonPointerEncodedReferenceTokenPrefix;
+                    segmentStart = specialPos + 1;
                 }
                 return;
+            }
             default:
                 if (!m_string.empty())
                 {
@@ -73,9 +72,12 @@ namespace AZ
     
     void StackedString::Push(size_t value)
     {
-        char buffer[16];
-        azsnprintf(buffer, AZ_ARRAY_SIZE(buffer), "%zu", value);
-        Push(buffer);
+        char buffer[24];
+        auto [ptr, ec] = std::to_chars(buffer, buffer + AZ_ARRAY_SIZE(buffer), value);
+        if (ec == std::errc())
+        {
+            Push(AZStd::string_view(buffer, static_cast<size_t>(ptr - buffer)));
+        }
     }
 
     void StackedString::Pop()
