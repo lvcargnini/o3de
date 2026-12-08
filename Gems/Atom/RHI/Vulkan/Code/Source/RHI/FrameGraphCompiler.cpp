@@ -407,7 +407,9 @@ namespace AZ
                 // Set the ownership only when queuing the acquire barrier
                 if (dstQueueId == scopeQueueId)
                 {
-                    RHI::BufferSubresourceRange insertedRange(insertedBarrier.m_bufferBarrier.offset, insertedBarrier.m_bufferBarrier.size); 
+                    const uint64_t memoryViewOffset = buffer.GetBufferMemoryView()->GetOffset();
+                    RHI::BufferSubresourceRange insertedRange(
+                        insertedBarrier.m_bufferBarrier.offset - memoryViewOffset, insertedBarrier.m_bufferBarrier.size);
                     buffer.SetOwnerQueue(dstQueueId, &insertedRange);
                     buffer.SetPipelineAccess(
                         { insertedBarrier.m_dstStageMask, insertedBarrier.m_bufferBarrier.dstAccessMask }, &insertedRange);
@@ -525,9 +527,11 @@ namespace AZ
             const auto* imageView = static_cast<const ImageView*>(scopeAttachment.GetImageView()->GetDeviceImageView(scope.GetDeviceIndex()).get());
             auto range = imageView->GetImageSubresourceRange();
 
-            // If separate depth/stencil is not supported, then the barrier must ALWAYS include both image aspects (depth and stencil).
+            // If separate depth/stencil is not supported, then the barrier must ALWAYS include both image aspects (depth and stencil)
+            // when the underlying image contains both aspects.
             if (!physicalDevice.IsFeatureSupported(DeviceFeature::SeparateDepthStencil) &&
-                RHI::CheckBitsAll(range.m_aspectFlags, RHI::ImageAspectFlags::DepthStencil))
+                RHI::CheckBitsAny(range.m_aspectFlags, RHI::ImageAspectFlags::DepthStencil) &&
+                RHI::CheckBitsAll(imageView->GetImage().GetAspectFlags(), RHI::ImageAspectFlags::DepthStencil))
             {
                 range.m_aspectFlags = RHI::SetBits(range.m_aspectFlags, RHI::ImageAspectFlags::DepthStencil);
             }
