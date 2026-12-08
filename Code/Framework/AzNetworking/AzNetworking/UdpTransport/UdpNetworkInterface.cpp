@@ -237,8 +237,6 @@ namespace AzNetworking
                 continue;
             }
 
-            connection->GetMetrics().LogPacketRecv(packet.m_receivedBytes + UdpPacketHeaderSize, currentTimeMs);
-
             // Decode the packet flag bitset first since it's always uncompressed
             UdpPacketHeader header;
             {
