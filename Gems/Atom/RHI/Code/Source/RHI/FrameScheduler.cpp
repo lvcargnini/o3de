@@ -312,21 +312,21 @@ namespace AZ::RHI
                     if (m_taskGraphActive && m_taskGraphActive->IsTaskGraphActive())
                     {
                         AZ::TaskGraph taskGraph{ "SRG Compilation" };
+                        AZStd::vector<DeviceShaderResourceGroupPool*> activePools;
 
-                        const auto compileIntervalsFunction = [compilesPerJob, &taskGraph](DeviceShaderResourceGroupPool* srgPool)
+                        const auto compileIntervalsFunction = [compilesPerJob, &taskGraph, &activePools](DeviceShaderResourceGroupPool* srgPool)
                         {
                             srgPool->CompileGroupsBegin();
                             const uint32_t compilesInPool = srgPool->GetGroupsToCompileCount();
+                            if (compilesInPool == 0)
+                            {
+                                srgPool->CompileGroupsEnd();
+                                return;
+                            }
+
+                            activePools.push_back(srgPool);
                             const uint32_t jobCount = AZ::DivideAndRoundUp(compilesInPool, compilesPerJob);
                             AZ::TaskDescriptor srgCompileDesc{ "SrgCompile", "Graphics" };
-                            AZ::TaskDescriptor srgCompileEndDesc{ "SrgCompileEnd", "Graphics" };
-
-                            auto srgCompileEndTask = taskGraph.AddTask(
-                                srgCompileEndDesc,
-                                [srgPool]()
-                                {
-                                    srgPool->CompileGroupsEnd();
-                                });
 
                             for (uint32_t i = 0; i < jobCount; ++i)
                             {
@@ -334,14 +334,13 @@ namespace AZ::RHI
                                 interval.m_min = i * compilesPerJob;
                                 interval.m_max = AZStd::min(interval.m_min + compilesPerJob, compilesInPool);
 
-                                auto compileTask = taskGraph.AddTask(
+                                taskGraph.AddTask(
                                     srgCompileDesc,
                                     [srgPool, interval]()
                                     {
                                         AZ_PROFILE_SCOPE(RHI, "FrameScheduler : compileGroupsForIntervalLambda");
                                         srgPool->CompileGroupsForInterval(interval);
                                     });
-                                compileTask.Precedes(srgCompileEndTask);
                             }
                         };
 
@@ -352,6 +351,11 @@ namespace AZ::RHI
                             AZ::TaskGraphEvent finishedEvent{ "SRG Compile Wait" };
                             taskGraph.Submit(&finishedEvent);
                             finishedEvent.Wait();
+                        }
+
+                        for (DeviceShaderResourceGroupPool* srgPool : activePools)
+                        {
+                            srgPool->CompileGroupsEnd();
                         }
                     }
                     else // use Job system
