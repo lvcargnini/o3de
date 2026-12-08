@@ -185,13 +185,17 @@ namespace AssetProcessor
 
             bool cyclicDependencyFound = false;
 
+            const QByteArray platformUtf8 = iter->second.toUtf8();
             AZStd::lock_guard<AZStd::mutex> lock(m_databaseMutex);
             while (!assetStack.empty())
             {
                 AZ::Data::AssetId assetId = assetStack.top().first;
                 AZ::Data::AssetId parentAssetId = assetStack.top().second;
                 assetStack.pop();
-                allVisitedAssets.insert(assetId);
+                if (!allVisitedAssets.insert(assetId).second)
+                {
+                    continue;
+                }
 
                 while (currentAssetTree.size() && parentAssetId != currentAssetTree.back())
                 {
@@ -202,7 +206,7 @@ namespace AssetProcessor
                 currentVisitedAssetsTree.insert(assetId);
                 currentAssetTree.emplace_back(assetId);
 
-                m_db->QueryProductDependencyBySourceGuidSubId(assetId.m_guid, assetId.m_subId, iter->second.toUtf8().constData(), [&](const AzToolsFramework::AssetDatabase::ProductDependencyDatabaseEntry& entry)
+                m_db->QueryProductDependencyBySourceGuidSubId(assetId.m_guid, assetId.m_subId, platformUtf8.constData(), [&](const AzToolsFramework::AssetDatabase::ProductDependencyDatabaseEntry& entry)
                     {
                         auto loadBehavior = AZ::Data::ProductDependencyInfo::LoadBehaviorFromFlags(entry.m_dependencyFlags);
                         if (loadBehavior == AZ::Data::AssetLoadBehavior::PreLoad)
@@ -210,7 +214,8 @@ namespace AssetProcessor
                             AZ::Data::AssetId dependentAssetId(entry.m_dependencySourceGuid, entry.m_dependencySubID);
                             if (currentVisitedAssetsTree.find(dependentAssetId) == currentVisitedAssetsTree.end())
                             {
-                                if (!CheckValidatedAssets(dependentAssetId, iter->second))
+                                if (allVisitedAssets.find(dependentAssetId) != allVisitedAssets.end() ||
+                                    !CheckValidatedAssets(dependentAssetId, iter->second))
                                 {
                                     // we have already verified that this asset does not have any preload dependency
                                     return true;
