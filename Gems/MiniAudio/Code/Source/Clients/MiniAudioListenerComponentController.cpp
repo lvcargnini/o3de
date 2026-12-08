@@ -211,13 +211,16 @@ namespace MiniAudio
                 m_config.m_followEntity, &AZ::TransformBus::Events::BindTransformChangedEventHandler, m_entityMovedHandler);
 
             AZ::Transform worldTm = AZ::Transform::CreateIdentity();
-            AZ::TransformBus::EventResult(worldTm, m_entityComponentIdPair.GetEntityId(), &AZ::TransformBus::Events::GetWorldTM);
+            AZ::TransformBus::EventResult(worldTm, m_config.m_followEntity, &AZ::TransformBus::Events::GetWorldTM);
             OnWorldTransformChanged(worldTm);
         }
         else
         {
             m_entityMovedHandler.Disconnect();
         }
+
+        m_config.m_innerAngleInRadians = AZ::DegToRad(m_config.m_innerAngleInDegrees);
+        m_config.m_outerAngleInRadians = AZ::DegToRad(m_config.m_outerAngleInDegrees);
 
         if (ma_engine* engine = MiniAudioInterface::Get()->GetSoundEngine())
         {

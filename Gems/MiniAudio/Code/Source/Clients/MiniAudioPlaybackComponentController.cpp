@@ -266,6 +266,7 @@ namespace MiniAudio
     void MiniAudioPlaybackComponentController::SetFixedDirecion(bool fixedDirection)
     {
         m_config.m_fixedDirection = fixedDirection;
+        ApplyConfigurationToSound();
     }
 
     float MiniAudioPlaybackComponentController::GetDirectionalAttenuationFactor() const
@@ -327,9 +328,7 @@ namespace MiniAudio
             // Set the forward direction for the sound source
             if (!m_config.m_fixedDirection)
             {
-                AZ::Transform worldTm = AZ::Transform::CreateIdentity();
-                AZ::TransformBus::EventResult(worldTm, m_entityComponentIdPair.GetEntityId(), &AZ::TransformBus::Events::GetWorldTM);
-                ma_sound_set_direction(m_sound.get(), worldTm.GetBasisY().GetX(), worldTm.GetBasisY().GetY(), worldTm.GetBasisY().GetZ());
+                ma_sound_set_direction(m_sound.get(), world.GetBasisY().GetX(), world.GetBasisY().GetY(), world.GetBasisY().GetZ());
             }
         }
     }
@@ -499,10 +498,10 @@ namespace MiniAudio
                 m_sound.reset();
             }
 
-            AZ::Data::AssetId soundId = m_loadedSoundAssetId.IsValid() ? m_loadedSoundAssetId : GetConfiguration().m_sound.GetId();
-            if (soundId.IsValid())
+            if (m_loadedSoundAssetId.IsValid())
             {
-                ma_resource_manager_unregister_data(ma_engine_get_resource_manager(engine), soundId.ToFixedString().c_str());
+                ma_resource_manager_unregister_data(
+                    ma_engine_get_resource_manager(engine), m_loadedSoundAssetId.ToFixedString().c_str());
             }
         }
         m_loadedSoundAssetId.SetInvalid();
