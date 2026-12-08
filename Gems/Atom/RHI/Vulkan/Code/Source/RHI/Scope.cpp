@@ -68,12 +68,38 @@ namespace AZ
         void AddSubresources(VkImageMemoryBarrier& barrier, const VkImageMemoryBarrier& barrierToAdd)
         {
             barrier.subresourceRange.aspectMask |= barrierToAdd.subresourceRange.aspectMask;
-            barrier.subresourceRange.baseMipLevel =
+
+            const uint32_t newBaseMipLevel =
                 AZStd::min(barrier.subresourceRange.baseMipLevel, barrierToAdd.subresourceRange.baseMipLevel);
-            barrier.subresourceRange.baseArrayLayer =
+            if (barrier.subresourceRange.levelCount == VK_REMAINING_MIP_LEVELS ||
+                barrierToAdd.subresourceRange.levelCount == VK_REMAINING_MIP_LEVELS)
+            {
+                barrier.subresourceRange.levelCount = VK_REMAINING_MIP_LEVELS;
+            }
+            else
+            {
+                const uint32_t maxMipEnd = AZStd::max(
+                    barrier.subresourceRange.baseMipLevel + barrier.subresourceRange.levelCount,
+                    barrierToAdd.subresourceRange.baseMipLevel + barrierToAdd.subresourceRange.levelCount);
+                barrier.subresourceRange.levelCount = maxMipEnd - newBaseMipLevel;
+            }
+            barrier.subresourceRange.baseMipLevel = newBaseMipLevel;
+
+            const uint32_t newBaseArrayLayer =
                 AZStd::min(barrier.subresourceRange.baseArrayLayer, barrierToAdd.subresourceRange.baseArrayLayer);
-            barrier.subresourceRange.levelCount = AZStd::max(barrier.subresourceRange.levelCount, barrierToAdd.subresourceRange.levelCount);
-            barrier.subresourceRange.layerCount = AZStd::max(barrier.subresourceRange.layerCount, barrierToAdd.subresourceRange.layerCount);
+            if (barrier.subresourceRange.layerCount == VK_REMAINING_ARRAY_LAYERS ||
+                barrierToAdd.subresourceRange.layerCount == VK_REMAINING_ARRAY_LAYERS)
+            {
+                barrier.subresourceRange.layerCount = VK_REMAINING_ARRAY_LAYERS;
+            }
+            else
+            {
+                const uint32_t maxLayerEnd = AZStd::max(
+                    barrier.subresourceRange.baseArrayLayer + barrier.subresourceRange.layerCount,
+                    barrierToAdd.subresourceRange.baseArrayLayer + barrierToAdd.subresourceRange.layerCount);
+                barrier.subresourceRange.layerCount = maxLayerEnd - newBaseArrayLayer;
+            }
+            barrier.subresourceRange.baseArrayLayer = newBaseArrayLayer;
         }
 
         template<class T>
