@@ -129,11 +129,11 @@ namespace UnitTest
         EXPECT_TRUE(trackChangedSerializer.GetTrackedChangesFlag());
 
         trackChangedSerializer.ClearTrackedChangesFlag();
-        trackChangedSerializer.Serialize(outElement.testDouble, "TestDouble", AZStd::numeric_limits<double>::min(), AZStd::numeric_limits<double>::max());
+        trackChangedSerializer.Serialize(outElement.testDouble, "TestDouble", AZStd::numeric_limits<double>::lowest(), AZStd::numeric_limits<double>::max());
         EXPECT_TRUE(trackChangedSerializer.GetTrackedChangesFlag());
 
         trackChangedSerializer.ClearTrackedChangesFlag();
-        trackChangedSerializer.Serialize(outElement.testFloat, "TestFloat", AZStd::numeric_limits<float>::min(), AZStd::numeric_limits<float>::max());
+        trackChangedSerializer.Serialize(outElement.testFloat, "TestFloat", AZStd::numeric_limits<float>::lowest(), AZStd::numeric_limits<float>::max());
         EXPECT_TRUE(trackChangedSerializer.GetTrackedChangesFlag());
 
         trackChangedSerializer.ClearTrackedChangesFlag();
