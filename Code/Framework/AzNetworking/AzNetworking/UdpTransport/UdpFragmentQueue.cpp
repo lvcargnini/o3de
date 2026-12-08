@@ -83,8 +83,9 @@ namespace AzNetworking
         const uint32_t chunkIndex = packet->GetChunkIndex();
 
         // If this is the first time we've heard about this sequence, resize the vector appropriately
-        const bool isNewPacketFragment = m_packetFragments.find(fragmentSequence) == m_packetFragments.end();
-        PacketFragments& packetFragments = m_packetFragments[fragmentSequence];
+        auto [fragmentIter, isNewPacketFragment] = m_packetFragments.try_emplace(fragmentSequence);
+        FragmentEntry& fragmentEntry = fragmentIter->second;
+        PacketFragments& packetFragments = fragmentEntry.m_fragments;
 
         if (isNewPacketFragment)
         {
@@ -106,9 +107,10 @@ namespace AzNetworking
         {
             if (packetFragments[index] == nullptr)
             {
-                if (!isReliable)
+                if (!isReliable && !fragmentEntry.m_hasTimeout)
                 {
-                    m_timeoutQueue.RegisterItem(static_cast<uint64_t>(fragmentSequence), net_UdpFragmentTimeoutMs);
+                    fragmentEntry.m_timeoutId = m_timeoutQueue.RegisterItem(static_cast<uint64_t>(fragmentSequence), net_UdpFragmentTimeoutMs);
+                    fragmentEntry.m_hasTimeout = true;
                 }
 
                 // We haven't received all chunks required to complete this packet yet
@@ -137,8 +139,12 @@ namespace AzNetworking
             bufferPointer += chunkSize;
         }
 
-        // We can erase all the chunks now, packet is completed
-        m_packetFragments.erase(fragmentSequence);
+        // Cancel any pending unreliable timeout and erase all chunks now that the packet is completed
+        if (fragmentEntry.m_hasTimeout)
+        {
+            m_timeoutQueue.RemoveItem(fragmentEntry.m_timeoutId);
+        }
+        m_packetFragments.erase(fragmentIter);
 
         NetworkOutputSerializer networkSerializer(buffer.GetBuffer(), static_cast<uint32_t>(buffer.GetSize()));
         {

@@ -54,7 +54,13 @@ namespace AzNetworking
         SequenceGenerator m_sequenceGenerator;
 
         using PacketFragments = AZStd::vector<AZStd::unique_ptr<CorePackets::FragmentedPacket>>;
-        AZStd::unordered_map<SequenceId, PacketFragments> m_packetFragments;
+        struct FragmentEntry
+        {
+            PacketFragments m_fragments;
+            TimeoutId m_timeoutId{ 0 };
+            bool m_hasTimeout = false;
+        };
+        AZStd::unordered_map<SequenceId, FragmentEntry> m_packetFragments;
 
         static constexpr uint32_t PacketWindowAckCount = 16384; // The total number of packet id's to track
         using PacketAckContainer = RingbufferBitset<PacketWindowAckCount>;
