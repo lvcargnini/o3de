@@ -285,7 +285,8 @@ namespace AzFramework
         AZStd::lock_guard<AZStd::recursive_mutex> lock(m_registryMutex);
 
         AZStd::vector<AZStd::string> registeredAssetPaths;
-        for (auto assetIdToInfoPair : m_registry->m_assetIdToInfo)
+        registeredAssetPaths.reserve(m_registry->m_assetIdToInfo.size());
+        for (const auto& assetIdToInfoPair : m_registry->m_assetIdToInfo)
         {
             registeredAssetPaths.emplace_back(assetIdToInfoPair.second.m_relativePath);
         }
