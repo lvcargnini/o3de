@@ -314,6 +314,7 @@ namespace Camera
         AZ::Transform local, world;
         AZ::TransformBus::Event(entityId, &AZ::TransformBus::Events::GetLocalAndWorld, local, world);
         OnTransformChanged(local, world);
+        UpdateCamera();
 
         CameraRequestBus::Handler::BusConnect(m_entityId);
         AZ::TransformNotificationBus::Handler::BusConnect(m_entityId);
@@ -522,9 +523,11 @@ namespace Camera
         {
             ActivateAtomView();
         }
-
-        // Update camera parameters
-        UpdateCamera();
+        else
+        {
+            // Update camera parameters
+            UpdateCamera();
+        }
 
         // Notify of active view changed
         CameraNotificationBus::Broadcast(&CameraNotificationBus::Events::OnActiveViewChanged, m_entityId);
@@ -635,8 +638,6 @@ namespace Camera
         }
 
         m_updatingTransformFromEntity = false;
-
-        UpdateCamera();
     }
 
     void CameraComponentController::OnViewportSizeChanged([[maybe_unused]] AzFramework::WindowSize size)
@@ -675,6 +676,10 @@ namespace Camera
                 SetupAtomAuxGeom(viewportContext);
             }
             auto windowSize = viewportContext->GetViewportSize();
+            if (windowSize.m_width == 0 || windowSize.m_height == 0)
+            {
+                return;
+            }
             const float aspectRatio = aznumeric_cast<float>(windowSize.m_width) / aznumeric_cast<float>(windowSize.m_height);
 
             // This assumes a reversed depth buffer, in line with other LY Atom integration
