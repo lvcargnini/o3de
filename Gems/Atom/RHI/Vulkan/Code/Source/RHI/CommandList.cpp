@@ -563,7 +563,7 @@ namespace AZ
 
             for (uint32_t descriptorSetIndex = 0; descriptorSetIndex < globalPipelineLayout.GetDescriptorSetLayoutCount(); ++descriptorSetIndex)
             {
-                RHI::ConstPtr<ShaderResourceGroup> shaderResourceGroup;
+                const ShaderResourceGroup* shaderResourceGroup = nullptr;
                 AZStd::fixed_vector<const ShaderResourceGroup*, RHI::Limits::Pipeline::ShaderResourceGroupCountMax> shaderResourceGroupList;
                 const auto& srgBitset = globalPipelineLayout.GetAZSLBindingSlotsOfIndex(descriptorSetIndex);
                 for (uint32_t bindingSlot = 0; bindingSlot < srgBitset.size(); ++bindingSlot)
@@ -580,7 +580,7 @@ namespace AZ
                     MergedShaderResourceGroupPool* mergedSRGPool = globalPipelineLayout.GetMergedShaderResourceGroupPool(descriptorSetIndex);
                     AZ_Assert(mergedSRGPool, "Null MergedShaderResourceGroupPool");
 
-                    RHI::Ptr<MergedShaderResourceGroup> mergedSRG = mergedSRGPool->FindOrCreate(shaderResourceGroupList);
+                    MergedShaderResourceGroup* mergedSRG = mergedSRGPool->FindOrCreate(shaderResourceGroupList);
                     AZ_Assert(mergedSRG, "Null MergedShaderResourceGroup");
                     if (mergedSRG->NeedsCompile())
                     {
@@ -797,7 +797,8 @@ namespace AZ
         {
             AZ_Assert(m_descriptor.m_level == VK_COMMAND_BUFFER_LEVEL_PRIMARY, "Only primary command buffer can begin a render pass");
 
-            AZStd::vector<VkClearValue> vClearValues(beginInfo.m_clearValues.size());
+            AZStd::small_vector<VkClearValue, RHI::Limits::Pipeline::RenderAttachmentCountMax> vClearValues(
+                beginInfo.m_clearValues.size(), VkClearValue{});
             for (size_t idx = 0; idx < beginInfo.m_clearValues.size(); ++idx)
             {
                 FillClearValue(beginInfo.m_clearValues[idx], vClearValues[idx]);
@@ -814,7 +815,7 @@ namespace AZ
             info.renderArea.extent.width = beginInfo.m_frameBuffer->GetSize().m_width;
             info.renderArea.extent.height = beginInfo.m_frameBuffer->GetSize().m_height;
             info.clearValueCount = static_cast<uint32_t>(vClearValues.size());
-            info.pClearValues = vClearValues.empty() ? nullptr : vClearValues.data();
+            info.pClearValues = vClearValues.empty() ? nullptr : vClearValues.span().data();
 
             static_cast<Device&>(GetDevice()).GetContext().CmdBeginRenderPass(m_nativeCommandBuffer, &info, beginInfo.m_subpassContentType);
 
@@ -1003,9 +1004,13 @@ namespace AZ
 
         void CommandList::SetStencilRef(uint8_t stencilRef)
         {
-            static_cast<Device&>(GetDevice())
-                .GetContext()
-                .CmdSetStencilReference(m_nativeCommandBuffer, VK_STENCIL_FACE_FRONT_AND_BACK, aznumeric_cast<uint32_t>(stencilRef));
+            if (!m_state.m_stencilRef.has_value() || m_state.m_stencilRef.value() != stencilRef)
+            {
+                m_state.m_stencilRef = stencilRef;
+                static_cast<Device&>(GetDevice())
+                    .GetContext()
+                    .CmdSetStencilReference(m_nativeCommandBuffer, VK_STENCIL_FACE_FRONT_AND_BACK, aznumeric_cast<uint32_t>(stencilRef));
+            }
         }
 
         void CommandList::BindPipeline(const PipelineState* pipelineState)
@@ -1045,7 +1050,7 @@ namespace AZ
             }
 
             const auto& rhiViewports = m_state.m_viewportState.m_states;
-            AZStd::vector<VkViewport> vulkanViewports(rhiViewports.size());
+            AZStd::small_vector<VkViewport, 16> vulkanViewports(rhiViewports.size(), VkViewport{});
             for (uint32_t index = 0; index < vulkanViewports.size(); ++index)
             {
                 const RHI::Viewport& rvp = rhiViewports[index];
@@ -1073,7 +1078,7 @@ namespace AZ
 
             const auto& rhiScissors = m_state.m_scissorState.m_states;
 
-            AZStd::vector<VkRect2D> vulkanScissors(rhiScissors.size());
+            AZStd::small_vector<VkRect2D, 16> vulkanScissors(rhiScissors.size(), VkRect2D{});
             for (uint32_t index = 0; index < vulkanScissors.size(); ++index)
             {
                 const RHI::Scissor& rsc = rhiScissors[index];
@@ -1132,7 +1137,7 @@ namespace AZ
             bool srgMismatch = false;
             for (uint32_t index = 0; index < pipelineLayout.GetDescriptorSetLayoutCount(); ++index)
             {
-                RHI::ConstPtr<ShaderResourceGroup> shaderResourceGroup;
+                const ShaderResourceGroup* shaderResourceGroup = nullptr;
                 const auto& srgBitset = pipelineLayout.GetAZSLBindingSlotsOfIndex(index);
                 AZStd::fixed_vector<const ShaderResourceGroup*, RHI::Limits::Pipeline::ShaderResourceGroupCountMax> shaderResourceGroupList;
                 // Collect all the SRGs that are part of this descriptor set. They could be more than
@@ -1152,7 +1157,7 @@ namespace AZ
                     MergedShaderResourceGroupPool* mergedSRGPool = pipelineLayout.GetMergedShaderResourceGroupPool(index);
                     AZ_Assert(mergedSRGPool, "Null MergedShaderResourceGroupPool");                    
 
-                    RHI::Ptr<MergedShaderResourceGroup> mergedSRG = mergedSRGPool->FindOrCreate(shaderResourceGroupList);
+                    MergedShaderResourceGroup* mergedSRG = mergedSRGPool->FindOrCreate(shaderResourceGroupList);
                     AZ_Assert(mergedSRG, "Null MergedShaderResourceGroup");
                     if (mergedSRG->NeedsCompile())
                     {
@@ -1165,7 +1170,7 @@ namespace AZ
                     shaderResourceGroup = shaderResourceGroupList.front();
                 }
 
-                bindings.m_SRGByVulkanBindingIndex[index] = shaderResourceGroup.get();
+                bindings.m_SRGByVulkanBindingIndex[index] = shaderResourceGroup;
 
                 VkDescriptorSet vkDescriptorSet = nullptr;
 

@@ -158,6 +158,7 @@ namespace AZ
                 uint64_t m_indexBufferHash = 0;
                 uint32_t m_subpassIndex = 0;
                 const Framebuffer* m_framebuffer = nullptr;
+                AZStd::optional<uint8_t> m_stencilRef;
                 RHI::CommandListScissorState m_scissorState;
                 RHI::CommandListViewportState m_viewportState;
                 RHI::CommandListShadingRateState m_shadingRateState;
