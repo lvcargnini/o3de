@@ -187,7 +187,7 @@ namespace AZ::RHI
             bool isValidAll = true;
             for (size_t i = 0; i < bufferViews.size(); ++i)
             {
-                const bool isValid = ValidateSetBufferView(inputIndex, bufferViews[i], arrayIndex);
+                const bool isValid = ValidateSetBufferView(inputIndex, bufferViews[i], aznumeric_caster(arrayIndex + i));
                 if (isValid)
                 {
                     m_bufferViews[interval.m_min + arrayIndex + i] = bufferViews[i];

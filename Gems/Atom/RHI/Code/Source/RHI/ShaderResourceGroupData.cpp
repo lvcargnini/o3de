@@ -10,6 +10,7 @@
 #include <Atom/RHI/ShaderResourceGroupData.h>
 #include <Atom/RHI/ShaderResourceGroupPool.h>
 #include <Atom/RHI/RHISystemInterface.h>
+#include <AzCore/std/containers/small_vector.h>
 
 namespace AZ::RHI
 {
@@ -88,8 +89,31 @@ namespace AZ::RHI
     bool ShaderResourceGroupData::SetImageView(
         ShaderInputImageIndex inputIndex, const ImageView* imageView, uint32_t arrayIndex)
     {
-        AZStd::array<const ImageView* const, 1> imageViews = { { imageView } };
-        return SetImageViewArray(inputIndex, AZStd::span(imageViews.data(), imageViews.size()), arrayIndex);
+        if (GetLayout()->ValidateAccess(inputIndex, arrayIndex))
+        {
+            bool isValidAll = true;
+            const Image* image = imageView ? imageView->GetImage() : nullptr;
+
+            for (auto& [deviceIndex, deviceShaderResourceGroupData] : m_deviceShaderResourceGroupDatas)
+            {
+                const DeviceImageView* deviceImageView = (image && image->IsDeviceSet(deviceIndex))
+                    ? imageView->GetDeviceImageView(deviceIndex).get()
+                    : nullptr;
+
+                isValidAll &= deviceShaderResourceGroupData.SetImageView(inputIndex, deviceImageView, arrayIndex);
+            }
+
+            EnableResourceTypeCompilation(ResourceTypeMask::ImageViewMask);
+
+            if (isValidAll)
+            {
+                const Interval interval = GetLayout()->GetGroupInterval(inputIndex);
+                m_imageViews[interval.m_min + arrayIndex] = imageView;
+            }
+
+            return isValidAll;
+        }
+        return false;
     }
 
     bool ShaderResourceGroupData::SetImageViewArray(
@@ -98,12 +122,11 @@ namespace AZ::RHI
         if (GetLayout()->ValidateAccess(inputIndex, static_cast<uint32_t>(arrayIndex + imageViews.size() - 1)))
         {
             bool isValidAll = true;
+            AZStd::small_vector<const DeviceImageView*, 16> deviceImageViews(imageViews.size(), nullptr);
 
             for (auto& [deviceIndex, deviceShaderResourceGroupData] : m_deviceShaderResourceGroupDatas)
             {
-                AZStd::vector<const DeviceImageView*> deviceImageViews(imageViews.size());
-
-                for (int imageIndex = 0; imageIndex < imageViews.size(); ++imageIndex)
+                for (size_t imageIndex = 0; imageIndex < imageViews.size(); ++imageIndex)
                 {
                     deviceImageViews[imageIndex] = imageViews[imageIndex]
                         ? (imageViews[imageIndex]->GetImage()->IsDeviceSet(deviceIndex)
@@ -112,7 +135,7 @@ namespace AZ::RHI
                         : nullptr;
                 }
 
-                isValidAll &= deviceShaderResourceGroupData.SetImageViewArray(inputIndex, deviceImageViews, arrayIndex);
+                isValidAll &= deviceShaderResourceGroupData.SetImageViewArray(inputIndex, deviceImageViews.span(), arrayIndex);
             }
 
             if (!imageViews.empty())
@@ -123,7 +146,7 @@ namespace AZ::RHI
             if (isValidAll)
             {
                 const Interval interval = GetLayout()->GetGroupInterval(inputIndex);
-                for (int imageIndex = 0; imageIndex < imageViews.size(); ++imageIndex)
+                for (size_t imageIndex = 0; imageIndex < imageViews.size(); ++imageIndex)
                 {
                     m_imageViews[interval.m_min + arrayIndex + imageIndex] = imageViews[imageIndex];
                 }
@@ -141,12 +164,11 @@ namespace AZ::RHI
         {
             m_imageViewsUnboundedArray.clear();
             bool isValidAll = true;
+            AZStd::small_vector<const DeviceImageView*, 16> deviceImageViews(imageViews.size(), nullptr);
 
             for (auto& [deviceIndex, deviceShaderResourceGroupData] : m_deviceShaderResourceGroupDatas)
             {
-                AZStd::vector<const DeviceImageView*> deviceImageViews(imageViews.size());
-
-                for (int imageIndex = 0; imageIndex < imageViews.size(); ++imageIndex)
+                for (size_t imageIndex = 0; imageIndex < imageViews.size(); ++imageIndex)
                 {
                     deviceImageViews[imageIndex] = imageViews[imageIndex]
                         ? (imageViews[imageIndex]->GetImage()->IsDeviceSet(deviceIndex)
@@ -155,7 +177,7 @@ namespace AZ::RHI
                         : nullptr;
                 }
 
-                isValidAll &= deviceShaderResourceGroupData.SetImageViewUnboundedArray(inputIndex, deviceImageViews);
+                isValidAll &= deviceShaderResourceGroupData.SetImageViewUnboundedArray(inputIndex, deviceImageViews.span());
             }
 
             if (!imageViews.empty())
@@ -165,7 +187,8 @@ namespace AZ::RHI
 
             if (isValidAll)
             {
-                for (int imageIndex = 0; imageIndex < imageViews.size(); ++imageIndex)
+                m_imageViewsUnboundedArray.reserve(imageViews.size());
+                for (size_t imageIndex = 0; imageIndex < imageViews.size(); ++imageIndex)
                 {
                     m_imageViewsUnboundedArray.push_back(imageViews[imageIndex]);
                 }
@@ -179,8 +202,31 @@ namespace AZ::RHI
     bool ShaderResourceGroupData::SetBufferView(
         ShaderInputBufferIndex inputIndex, const BufferView* bufferView, uint32_t arrayIndex)
     {
-        AZStd::array<const BufferView* const, 1> bufferViews = { { bufferView } };
-        return SetBufferViewArray(inputIndex, AZStd::span(bufferViews.data(), bufferViews.size()), arrayIndex);
+        if (GetLayout()->ValidateAccess(inputIndex, arrayIndex))
+        {
+            bool isValidAll = true;
+            const Buffer* buffer = bufferView ? bufferView->GetBuffer() : nullptr;
+
+            for (auto& [deviceIndex, deviceShaderResourceGroupData] : m_deviceShaderResourceGroupDatas)
+            {
+                const DeviceBufferView* deviceBufferView = (buffer && buffer->IsDeviceSet(deviceIndex))
+                    ? bufferView->GetDeviceBufferView(deviceIndex).get()
+                    : nullptr;
+
+                isValidAll &= deviceShaderResourceGroupData.SetBufferView(inputIndex, deviceBufferView, arrayIndex);
+            }
+
+            EnableResourceTypeCompilation(ResourceTypeMask::BufferViewMask);
+
+            if (isValidAll)
+            {
+                const Interval interval = GetLayout()->GetGroupInterval(inputIndex);
+                m_bufferViews[interval.m_min + arrayIndex] = bufferView;
+            }
+
+            return isValidAll;
+        }
+        return false;
     }
 
     bool ShaderResourceGroupData::SetBufferViewArray(
@@ -189,12 +235,11 @@ namespace AZ::RHI
         if (GetLayout()->ValidateAccess(inputIndex, static_cast<uint32_t>(arrayIndex + bufferViews.size() - 1)))
         {
             bool isValidAll = true;
+            AZStd::small_vector<const DeviceBufferView*, 16> deviceBufferViews(bufferViews.size(), nullptr);
 
             for (auto& [deviceIndex, deviceShaderResourceGroupData] : m_deviceShaderResourceGroupDatas)
             {
-                AZStd::vector<const DeviceBufferView*> deviceBufferViews(bufferViews.size());
-
-                for (int bufferIndex = 0; bufferIndex < bufferViews.size(); ++bufferIndex)
+                for (size_t bufferIndex = 0; bufferIndex < bufferViews.size(); ++bufferIndex)
                 {
                     deviceBufferViews[bufferIndex] = bufferViews[bufferIndex]
                         ? (bufferViews[bufferIndex]->GetBuffer()->IsDeviceSet(deviceIndex)
@@ -203,7 +248,7 @@ namespace AZ::RHI
                         : nullptr;
                 }
 
-                isValidAll &= deviceShaderResourceGroupData.SetBufferViewArray(inputIndex, deviceBufferViews, arrayIndex);
+                isValidAll &= deviceShaderResourceGroupData.SetBufferViewArray(inputIndex, deviceBufferViews.span(), arrayIndex);
             }
 
             if (!bufferViews.empty())
@@ -214,7 +259,7 @@ namespace AZ::RHI
             if (isValidAll)
             {
                 const Interval interval = GetLayout()->GetGroupInterval(inputIndex);
-                for (int bufferIndex = 0; bufferIndex < bufferViews.size(); ++bufferIndex)
+                for (size_t bufferIndex = 0; bufferIndex < bufferViews.size(); ++bufferIndex)
                 {
                     m_bufferViews[interval.m_min + arrayIndex + bufferIndex] = bufferViews[bufferIndex];
                 }
@@ -232,12 +277,11 @@ namespace AZ::RHI
         {
             m_bufferViewsUnboundedArray.clear();
             bool isValidAll = true;
+            AZStd::small_vector<const DeviceBufferView*, 16> deviceBufferViews(bufferViews.size(), nullptr);
 
             for (auto& [deviceIndex, deviceShaderResourceGroupData] : m_deviceShaderResourceGroupDatas)
             {
-                AZStd::vector<const DeviceBufferView*> deviceBufferViews(bufferViews.size());
-
-                for (int bufferIndex = 0; bufferIndex < bufferViews.size(); ++bufferIndex)
+                for (size_t bufferIndex = 0; bufferIndex < bufferViews.size(); ++bufferIndex)
                 {
                     deviceBufferViews[bufferIndex] = bufferViews[bufferIndex]
                         ? (bufferViews[bufferIndex]->GetBuffer()->IsDeviceSet(deviceIndex)
@@ -246,7 +290,7 @@ namespace AZ::RHI
                         : nullptr;
                 }
 
-                isValidAll &= deviceShaderResourceGroupData.SetBufferViewUnboundedArray(inputIndex, deviceBufferViews);
+                isValidAll &= deviceShaderResourceGroupData.SetBufferViewUnboundedArray(inputIndex, deviceBufferViews.span());
             }
 
             if (!bufferViews.empty())
