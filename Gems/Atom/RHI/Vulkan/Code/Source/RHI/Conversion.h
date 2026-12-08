@@ -31,6 +31,7 @@ namespace AZ
     {
         class Image;
         class Device;
+        class PhysicalDevice;
 
         VkIndexType ConvertIndexBufferFormat(RHI::IndexFormat indexFormat);
         VkQueryControlFlags ConvertQueryControlFlags(RHI::QueryControlFlags flags);
@@ -55,6 +56,7 @@ namespace AZ
         VkAccessFlags GetResourceAccessFlags(const RHI::BufferBindFlags& bindFlags);
         VkAccessFlags GetResourceAccessFlags(const RHI::ImageBindFlags& bindFlags);
         VkImageLayout GetImageAttachmentLayout(const RHI::ImageScopeAttachment& imageScopeAttachment);
+        VkImageLayout GetImageShaderReadLayout(const PhysicalDevice& physicalDevice, RHI::ImageAspectFlags imageAspects);
         bool HasExplicitClear(const RHI::ScopeAttachment& scopeAttachment);
         VmaAllocationCreateInfo GetVmaAllocationCreateInfo(const RHI::HeapMemoryLevel level);
         VkImageLayout CombineImageLayout(VkImageLayout lhs, VkImageLayout rhs);
