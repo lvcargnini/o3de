@@ -10,6 +10,8 @@
 
 #include <AzCore/std/containers/map.h>
 #include <AzCore/std/containers/set.h>
+#include <AzCore/std/containers/unordered_map.h>
+#include <AzCore/std/string/regex.h>
 #include <AzCore/std/string/string.h>
 #include <AzCore/std/smart_ptr/shared_ptr.h>
 #include <AzCore/IO/Path/Path_fwd.h>
@@ -101,6 +103,7 @@ namespace AzFramework
 
             AzFramework::FileTag::FileTagMap m_fileTagsMap;
             AzFramework::FileTag::FileTagMap m_patternTagsMap;
+            AZStd::unordered_map<AZStd::string, AZStd::regex> m_compiledRegexCache;
             FileTagType m_fileTagType;
         };
     }

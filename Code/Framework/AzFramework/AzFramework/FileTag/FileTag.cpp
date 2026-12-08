@@ -34,20 +34,21 @@ namespace AzFramework
 
         void LowerCaseFileTags(AZStd::vector<AZStd::string>& fileTags)
         {
-            AZStd::transform(fileTags.begin(), fileTags.end(), fileTags.begin(),
-                [](AZStd::string& fileTag) {
+            for (AZStd::string& fileTag : fileTags)
+            {
                 AZStd::to_lower(fileTag.begin(), fileTag.end());
-                return fileTag;
-            });
+            }
         }
 
         void LowerCaseFileTags(AZStd::set<AZStd::string>& fileTags)
         {
-            AZStd::transform(fileTags.begin(), fileTags.end(), fileTags.begin(),
-                [](AZStd::string& fileTag) {
+            AZStd::set<AZStd::string> lowerCased;
+            for (AZStd::string fileTag : fileTags)
+            {
                 AZStd::to_lower(fileTag.begin(), fileTag.end());
-                return fileTag;
-            });
+                lowerCased.emplace(AZStd::move(fileTag));
+            }
+            fileTags.swap(lowerCased);
         }
 
         bool NormalizeFileAndLowerCaseTags(AZStd::string& filePath, AzFramework::FileTag::FilePatternType filePatternType, AZStd::vector<AZStd::string>& fileTags)
@@ -372,7 +373,7 @@ namespace AzFramework
             AZStd::set<AZStd::string> tags;
             AZStd::string resolvedFilePath = ResolveFilePath(filePath);
 
-            auto found = AZStd::find_if(m_fileTagsMap.begin(), m_fileTagsMap.end(), [resolvedFilePath](auto& entry) -> bool
+            auto found = AZStd::find_if(m_fileTagsMap.begin(), m_fileTagsMap.end(), [&resolvedFilePath](const auto& entry) -> bool
             {
                 return resolvedFilePath == ResolveFilePath(entry.first);
             });
@@ -393,8 +394,12 @@ namespace AzFramework
                 }
                 else
                 {
-                    AZStd::regex regex(data.first, AZStd::regex::extended);
-                    if (AZStd::regex_match(resolvedFilePath.c_str(), regex))
+                    auto regexIt = m_compiledRegexCache.find(data.first);
+                    if (regexIt == m_compiledRegexCache.end())
+                    {
+                        regexIt = m_compiledRegexCache.emplace(data.first, AZStd::regex(data.first, AZStd::regex::extended)).first;
+                    }
+                    if (AZStd::regex_match(resolvedFilePath.c_str(), regexIt->second))
                     {
                         tags.insert(data.second.m_fileTags.begin(), data.second.m_fileTags.end());
                     }
