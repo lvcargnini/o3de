@@ -288,13 +288,13 @@ namespace PhysX
         AZ::Transform transform = rigidBody->GetTransform();
         if (m_configuration.m_interpolateMotion)
         {
-            m_interpolator->SetTarget(transform.GetTranslation(), rigidBody->GetOrientation(), fixedDeltaTime);
+            m_interpolator->SetTarget(transform.GetTranslation(), transform.GetRotation(), fixedDeltaTime);
         }
         else if (AZ::TransformInterface* entityTransform = GetEntity()->GetTransform())
         {
             AZ::Transform newWorldTransform = entityTransform->GetWorldTM();
-            newWorldTransform.SetRotation(rigidBody->GetOrientation());
-            newWorldTransform.SetTranslation(rigidBody->GetPosition());
+            newWorldTransform.SetRotation(transform.GetRotation());
+            newWorldTransform.SetTranslation(transform.GetTranslation());
             entityTransform->SetWorldTM(newWorldTransform);
         }
         m_isLastMovementFromKinematicSource = false;
