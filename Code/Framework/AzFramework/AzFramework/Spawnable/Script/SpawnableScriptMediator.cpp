@@ -66,6 +66,11 @@ namespace AzFramework::Scripts
 
     EntitySpawnTicket SpawnableScriptMediator::CreateSpawnTicket(const SpawnableScriptAssetRef& spawnableAsset)
     {
+        if (!spawnableAsset.IsValid())
+        {
+            AZ_Error("Spawnables", false, "SpawnableScriptAssetRef used to create spawn ticket does not reference a valid spawnable asset.");
+            return EntitySpawnTicket();
+        }
         EntitySpawnTicket ticket = EntitySpawnTicket(spawnableAsset.GetAsset());
         m_cachedSpawnTickets.insert(ticket);
         return ticket;
@@ -109,11 +114,15 @@ namespace AzFramework::Scripts
         auto preSpawnCB = [weakPtr, parentId, translation, rotation, scale]
             ([[maybe_unused]] EntitySpawnTicket::Id ticketId, SpawnableEntityContainerView view)
         {
-            if (!weakPtr.lock())
+            if (!weakPtr.lock() || view.empty())
             {
                 return;
             }
             AZ::Entity* containerEntity = *view.begin();
+            if (!containerEntity)
+            {
+                return;
+            }
             TransformComponent* entityTransform = containerEntity->FindComponent<TransformComponent>();
 
             if (entityTransform)
@@ -142,7 +151,10 @@ namespace AzFramework::Scripts
             spawnResult.m_entityList.reserve(view.size());
             for (const AZ::Entity* entity : view)
             {
-                spawnResult.m_entityList.emplace_back(entity->GetId());
+                if (entity)
+                {
+                    spawnResult.m_entityList.emplace_back(entity->GetId());
+                }
             }
             QueueProcessResult(spawnResult);
         };
