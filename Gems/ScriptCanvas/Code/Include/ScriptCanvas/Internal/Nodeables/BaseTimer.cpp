@@ -62,6 +62,12 @@ namespace ScriptCanvas
                     break;
                 }
 
+                if (m_timerDuration <= 0.0)
+                {
+                    StopTimer();
+                    return;
+                }
+
                 while (m_timerCounter >= m_timerDuration)
                 {
                     if (!m_isActive)
@@ -115,16 +121,21 @@ namespace ScriptCanvas
                     AZ::SystemTickBus::Handler::BusDisconnect();
                 }
 
-                if (!AZ::IsClose(m_timerDuration, 0.0, DBL_EPSILON))
+                if (m_timerDuration > DBL_EPSILON)
                 {
                     AZ::SystemTickBus::Handler::BusConnect();
                 }
-                else if (AllowInstantResponse())
+                else if (m_timerDuration >= 0.0 && AllowInstantResponse())
                 {
                     while (m_isActive)
                     {
                         OnTimeElapsed();
                     }
+                }
+                else
+                {
+                    AZ_Warning("ScriptCanvas", m_timerDuration >= 0.0, "BaseTimer started with negative duration (%f); stopping timer.", m_timerDuration);
+                    m_isActive = false;
                 }
             }
 
