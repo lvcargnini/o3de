@@ -238,16 +238,12 @@ namespace AZ::RHI
             {
                 hasCompiledPipelineStates = true;
 
-                // Allocate a temporary staging set, perform the merge, and then move it back into the read-only cache.
-                PipelineStateSet mergeResult;
-                mergeResult.reserve(globalLibraryEntry.m_readOnlyCache.size() + globalLibraryEntry.m_pendingCache.size());
-
-                AZStd::merge(
-                    globalLibraryEntry.m_readOnlyCache.begin(), globalLibraryEntry.m_readOnlyCache.end(),
-                    globalLibraryEntry.m_pendingCache.begin(), globalLibraryEntry.m_pendingCache.end(),
-                    AZStd::inserter(mergeResult, mergeResult.begin()));
-
-                globalLibraryEntry.m_readOnlyCache.swap(mergeResult);
+                globalLibraryEntry.m_readOnlyCache.reserve(
+                    globalLibraryEntry.m_readOnlyCache.size() + globalLibraryEntry.m_pendingCache.size());
+                for (auto& entry : globalLibraryEntry.m_pendingCache)
+                {
+                    globalLibraryEntry.m_readOnlyCache.emplace(AZStd::move(entry));
+                }
                 globalLibraryEntry.m_pendingCache.clear();
             }
         }
