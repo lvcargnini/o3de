@@ -606,6 +606,8 @@ namespace AZ
 
         void ShaderResourceGroup::ResetViews()
         {
+            m_imageGroup.assign(m_imageGroup.size(), nullptr);
+            m_bufferGroup.assign(m_bufferGroup.size(), nullptr);
             m_data.ResetViews();
         }
 

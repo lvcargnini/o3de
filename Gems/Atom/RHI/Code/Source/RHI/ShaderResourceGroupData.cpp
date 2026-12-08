@@ -49,6 +49,11 @@ namespace AZ::RHI
 
     void ShaderResourceGroupData::ResetViews()
     {
+        m_imageViews.assign(m_imageViews.size(), nullptr);
+        m_bufferViews.assign(m_bufferViews.size(), nullptr);
+        m_imageViewsUnboundedArray.assign(m_imageViewsUnboundedArray.size(), nullptr);
+        m_bufferViewsUnboundedArray.assign(m_bufferViewsUnboundedArray.size(), nullptr);
+        m_bindlessResourceViews.clear();
         for (auto& [deviceIndex, deviceShaderResourceGroupData] : m_deviceShaderResourceGroupDatas)
         {
             deviceShaderResourceGroupData.ResetViews();
