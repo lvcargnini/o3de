@@ -189,7 +189,11 @@ namespace AZ::Render
         AZ_Assert(id.IsValid(), "Invalid ShadowId passed to ProjectedShadowFeatureProcessor::SetShadowBias().");
         
         ShadowProperty& shadowProperty = GetShadowPropertyFromShadowId(id);
-        shadowProperty.m_bias = bias;
+        if (shadowProperty.m_bias != bias)
+        {
+            shadowProperty.m_bias = bias;
+            UpdateShadowView(shadowProperty);
+        }
     }
 
     void ProjectedShadowFeatureProcessor::SetNormalShadowBias(ShadowId id, float normalShadowBias)
