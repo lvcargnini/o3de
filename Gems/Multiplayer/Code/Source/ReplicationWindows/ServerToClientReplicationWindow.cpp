@@ -191,14 +191,14 @@ namespace Multiplayer
         MultiplayerPackets::EntityUpdates entityUpdatePacket;
         entityUpdatePacket.SetHostTimeMs(GetNetworkTime()->GetHostTimeMs());
         entityUpdatePacket.SetHostFrameId(GetNetworkTime()->GetHostFrameId());
-        entityUpdatePacket.SetEntityMessages(entityUpdateVector);
+        entityUpdatePacket.ModifyEntityMessages() = AZStd::move(entityUpdateVector);
         return m_connection->SendUnreliablePacket(entityUpdatePacket);
     }
 
     void ServerToClientReplicationWindow::SendEntityRpcs(NetworkEntityRpcVector& entityRpcVector, bool reliable)
     {
         MultiplayerPackets::EntityRpcs entityRpcsPacket;
-        entityRpcsPacket.SetEntityRpcs(entityRpcVector);
+        entityRpcsPacket.ModifyEntityRpcs() = AZStd::move(entityRpcVector);
         if (reliable)
         {
             m_connection->SendReliablePacket(entityRpcsPacket);

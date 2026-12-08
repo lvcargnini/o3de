@@ -272,7 +272,7 @@ namespace Multiplayer
             }
 
             pendingPacketSize += nextMessageSize;
-            entityUpdates.push_back(updateMessage);
+            entityUpdates.push_back(AZStd::move(updateMessage));
             replicatorUpdatedList.push_back(replicator);
             replicatorList.pop_front();
 
@@ -324,7 +324,7 @@ namespace Multiplayer
                     if (entityRpcs.size() == 0)
                     {
                         AZLOG(NET_Replicator, "Encountered an RPC that is above our MTU, message will be segmented (object size %u, max allowed size %u)", nextRpcSize, m_maxPayloadSize);
-                        entityRpcs.push_back(message);
+                        entityRpcs.push_back(AZStd::move(message));
                         rpcMessages.pop_front();
                     }
                     break;
@@ -337,7 +337,7 @@ namespace Multiplayer
                     AZLOG(NET_Replicator, "We've hit our RPC message limit (RPC count %u, packet size %u)", aznumeric_cast<uint32_t>(entityRpcs.size()), pendingPacketSize);
                     break;
                 }
-                entityRpcs.push_back(message);
+                entityRpcs.push_back(AZStd::move(message));
                 rpcMessages.pop_front();
             }
 

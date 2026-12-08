@@ -67,8 +67,15 @@ namespace Multiplayer
         m_isReliable = rhs.m_isReliable;
         if (rhs.m_data != nullptr)
         {
-            m_data = AZStd::make_unique<AzNetworking::PacketEncodingBuffer>();
+            if (!m_data)
+            {
+                m_data = AZStd::make_unique<AzNetworking::PacketEncodingBuffer>();
+            }
             *m_data = (*rhs.m_data);
+        }
+        else
+        {
+            m_data.reset();
         }
 
         return *this;
