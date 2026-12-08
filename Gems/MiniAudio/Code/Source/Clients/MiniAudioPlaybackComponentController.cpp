@@ -317,14 +317,90 @@ namespace MiniAudio
 
     void MiniAudioPlaybackComponentController::OnConfigurationUpdated()
     {
-        if (m_config.m_sound.IsReady() == false)
+        const AZ::Data::AssetId soundAssetId = m_config.m_sound.GetId();
+        if (!soundAssetId.IsValid())
         {
-            AZ::Data::AssetBus::MultiHandler::BusConnect(m_config.m_sound.GetId());
+            UnloadSound();
+            return;
+        }
+
+        if (m_sound && m_loadedSoundAssetId == soundAssetId)
+        {
+            ApplyConfigurationToSound();
+            return;
+        }
+
+        if (m_loadedSoundAssetId.IsValid() && m_loadedSoundAssetId != soundAssetId)
+        {
+            UnloadSound();
+        }
+
+        if (!m_config.m_sound.IsReady())
+        {
+            AZ::Data::AssetBus::MultiHandler::BusConnect(soundAssetId);
             m_config.m_sound.QueueLoad();
         }
         else
         {
             LoadSound();
+        }
+    }
+
+    void MiniAudioPlaybackComponentController::ApplyConfigurationToSound()
+    {
+        if (!m_sound)
+        {
+            return;
+        }
+
+        m_config.m_innerAngleInRadians = AZ::DegToRad(m_config.m_innerAngleInDegrees);
+        m_config.m_outerAngleInRadians = AZ::DegToRad(m_config.m_outerAngleInDegrees);
+
+        ma_sound_set_volume(m_sound.get(), (m_config.m_volume / 100.f));
+        ma_sound_set_looping(m_sound.get(), m_config.m_loop);
+
+        ma_sound_set_spatialization_enabled(m_sound.get(), m_config.m_enableSpatialization);
+        if (m_config.m_enableSpatialization)
+        {
+            ma_sound_set_min_distance(m_sound.get(), m_config.m_minimumDistance);
+            ma_sound_set_max_distance(m_sound.get(), m_config.m_maximumDistance);
+            ma_sound_set_attenuation_model(m_sound.get(), static_cast<ma_attenuation_model>(m_config.m_attenuationModel));
+            ma_sound_set_directional_attenuation_factor(m_sound.get(), m_config.m_directionalAttenuationFactor);
+
+            // Set the forward direction for the sound source
+            if (!m_config.m_fixedDirection)
+            {
+                AZ::Transform worldTm = AZ::Transform::CreateIdentity();
+                AZ::TransformBus::EventResult(
+                    worldTm, m_entityComponentIdPair.GetEntityId(), &AZ::TransformBus::Events::GetWorldTM);
+                ma_sound_set_direction(
+                    m_sound.get(), worldTm.GetBasisY().GetX(), worldTm.GetBasisY().GetY(), worldTm.GetBasisY().GetZ());
+            }
+            else
+            {
+                ma_sound_set_direction(
+                    m_sound.get(), m_config.m_direction.GetX(), m_config.m_direction.GetY(), m_config.m_direction.GetZ());
+            }
+
+            ma_sound_set_cone(
+                m_sound.get(), m_config.m_innerAngleInRadians, m_config.m_outerAngleInRadians, (m_config.m_outerVolume / 100.f));
+        }
+
+        if (m_config.m_autoFollowEntity)
+        {
+            m_entityMovedHandler.Disconnect();
+            AZ::TransformBus::Event(
+                m_entityComponentIdPair.GetEntityId(),
+                &AZ::TransformBus::Events::BindTransformChangedEventHandler,
+                m_entityMovedHandler);
+
+            AZ::Transform worldTm = AZ::Transform::CreateIdentity();
+            AZ::TransformBus::EventResult(worldTm, m_entityComponentIdPair.GetEntityId(), &AZ::TransformBus::Events::GetWorldTM);
+            OnWorldTransformChanged(worldTm);
+        }
+        else
+        {
+            m_entityMovedHandler.Disconnect();
         }
     }
 
@@ -334,7 +410,8 @@ namespace MiniAudio
         {
             if (GetConfiguration().m_sound.IsReady())
             {
-                AZ::Data::AssetId::FixedString soundName = GetConfiguration().m_sound.GetId().ToFixedString();
+                AZ::Data::AssetId soundAssetId = GetConfiguration().m_sound.GetId();
+                AZ::Data::AssetId::FixedString soundName = soundAssetId.ToFixedString();
 
                 const auto& assetBuffer = GetConfiguration().m_sound->m_data;
                 if (assetBuffer.empty())
@@ -362,55 +439,14 @@ namespace MiniAudio
                 if (result != MA_SUCCESS)
                 {
                     // An error occurred.
+                    m_sound.reset();
+                    m_loadedSoundAssetId.SetInvalid();
+                    ma_resource_manager_unregister_data(ma_engine_get_resource_manager(engine), soundName.c_str());
                     return;
                 }
 
-                ma_sound_set_volume(m_sound.get(), (m_config.m_volume / 100.f));
-                ma_sound_set_looping(m_sound.get(), m_config.m_loop);
-
-                ma_sound_set_spatialization_enabled(m_sound.get(), m_config.m_enableSpatialization);
-                if (m_config.m_enableSpatialization)
-                {
-                    ma_sound_set_min_distance(m_sound.get(), m_config.m_minimumDistance);
-                    ma_sound_set_max_distance(m_sound.get(), m_config.m_maximumDistance);
-                    ma_sound_set_attenuation_model(m_sound.get(), static_cast<ma_attenuation_model>(m_config.m_attenuationModel));
-                    ma_sound_set_directional_attenuation_factor(m_sound.get(), m_config.m_directionalAttenuationFactor);
-
-                    // Set the forward direction for the sound source
-                    if (!m_config.m_fixedDirection)
-                    {
-                        AZ::Transform worldTm = AZ::Transform::CreateIdentity();
-                        AZ::TransformBus::EventResult(
-                            worldTm, m_entityComponentIdPair.GetEntityId(), &AZ::TransformBus::Events::GetWorldTM);
-                        ma_sound_set_direction(
-                            m_sound.get(), worldTm.GetBasisY().GetX(), worldTm.GetBasisY().GetY(), worldTm.GetBasisY().GetZ());
-                    }
-                    else
-                    {
-                        ma_sound_set_direction(
-                            m_sound.get(), m_config.m_direction.GetX(), m_config.m_direction.GetY(), m_config.m_direction.GetZ());
-                    }
-
-                    ma_sound_set_cone(
-                        m_sound.get(), m_config.m_innerAngleInRadians, m_config.m_outerAngleInRadians, (m_config.m_outerVolume / 100.f));
-                }
-
-                if (m_config.m_autoFollowEntity)
-                {
-                    m_entityMovedHandler.Disconnect();
-                    AZ::TransformBus::Event(
-                        m_entityComponentIdPair.GetEntityId(),
-                        &AZ::TransformBus::Events::BindTransformChangedEventHandler,
-                        m_entityMovedHandler);
-
-                    AZ::Transform worldTm = AZ::Transform::CreateIdentity();
-                    AZ::TransformBus::EventResult(worldTm, m_entityComponentIdPair.GetEntityId(), &AZ::TransformBus::Events::GetWorldTM);
-                    OnWorldTransformChanged(worldTm);
-                }
-                else
-                {
-                    m_entityMovedHandler.Disconnect();
-                }
+                m_loadedSoundAssetId = soundAssetId;
+                ApplyConfigurationToSound();
 
                 // Automatically play after the sound loads if requested
                 // This will play automatically in Editor and Game
@@ -424,7 +460,13 @@ namespace MiniAudio
 
     void MiniAudioPlaybackComponentController::UnloadSound()
     {
-        if (ma_engine* engine = MiniAudioInterface::Get()->GetSoundEngine())
+        auto* miniAudioInterface = MiniAudioInterface::Get();
+        if (!miniAudioInterface)
+        {
+            m_loadedSoundAssetId.SetInvalid();
+            return;
+        }
+        if (ma_engine* engine = miniAudioInterface->GetSoundEngine())
         {
             if (m_sound)
             {
@@ -433,11 +475,12 @@ namespace MiniAudio
                 m_sound.reset();
             }
 
-            AZ::Data::AssetId soundId = GetConfiguration().m_sound.GetId();
+            AZ::Data::AssetId soundId = m_loadedSoundAssetId.IsValid() ? m_loadedSoundAssetId : GetConfiguration().m_sound.GetId();
             if (soundId.IsValid())
             {
                 ma_resource_manager_unregister_data(ma_engine_get_resource_manager(engine), soundId.ToFixedString().c_str());
             }
         }
+        m_loadedSoundAssetId.SetInvalid();
     }
 } // namespace MiniAudio
