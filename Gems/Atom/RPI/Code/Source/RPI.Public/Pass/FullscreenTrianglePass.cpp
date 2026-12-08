@@ -70,7 +70,14 @@ namespace AZ
 
         void FullscreenTrianglePass::UpdateShaderOptionsCommon()
         {
-            m_pipelineStateForDraw.UpdateSrgVariantFallback(m_shaderResourceGroup);
+            if (m_drawShaderResourceGroup && m_drawShaderResourceGroup->HasShaderVariantKeyFallbackEntry())
+            {
+                m_pipelineStateForDraw.UpdateSrgVariantFallback(m_drawShaderResourceGroup);
+            }
+            else if (m_shaderResourceGroup)
+            {
+                m_pipelineStateForDraw.UpdateSrgVariantFallback(m_shaderResourceGroup);
+            }
             BuildDrawItem();
         }
 
@@ -164,7 +171,11 @@ namespace AZ
             m_drawShaderResourceGroup = m_shader->CreateDefaultDrawSrg(compileDrawSrg);
 
             // It is valid for there to be no draw srg if there are no shader options, so check to see if it is null.
-            if (m_drawShaderResourceGroup)
+            if (m_drawShaderResourceGroup && m_drawShaderResourceGroup->HasShaderVariantKeyFallbackEntry())
+            {
+                m_pipelineStateForDraw.UpdateSrgVariantFallback(m_drawShaderResourceGroup);
+            }
+            else if (m_shaderResourceGroup && m_shaderResourceGroup->HasShaderVariantKeyFallbackEntry())
             {
                 m_pipelineStateForDraw.UpdateSrgVariantFallback(m_shaderResourceGroup);
             }
